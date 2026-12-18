@@ -94,3 +94,13 @@ test('tratte fisse', () => {
   assert.equal(euroToCents('4,50'), 450);
   assert.equal(euroToCents('abc'), null);
 });
+
+import { normalizeRoute } from '../public/js/core/tratte.js';
+
+test('validazione tratta', () => {
+  const r = normalizeRoute({ name: ' Trento - Rovereto ', km: '25.04', costo: '6,00', from: 'Trento', active: false });
+  assert.deepEqual(r, { ok: true, route: { name: 'Trento - Rovereto', km: 25, costCents: 600, from: 'Trento', to: '', note: '', active: false } });
+  assert.equal(normalizeRoute({ name: '', km: 5, costo: '1' }).ok, false);
+  assert.equal(normalizeRoute({ name: 'x', km: 0, costo: '1' }).ok, false);
+  assert.equal(normalizeRoute({ name: 'x', km: 5, costo: 'abc' }).ok, false);
+});

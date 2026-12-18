@@ -64,6 +64,7 @@ service cloud.firestore {
             && d.totalCostCents >= d.km * s.costPerKmCents - 1
             && d.totalCostCents <= d.km * s.costPerKmCents + 1)
           || (d.routeId != '' && d.routeId in s.routes
+            && s.routes[d.routeId].get('active', true) == true
             && d.km == s.routes[d.routeId].km
             && d.totalCostCents == s.routes[d.routeId].costCents);
       }

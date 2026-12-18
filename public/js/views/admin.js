@@ -4,10 +4,12 @@ import { setUserAdminFields, saveSettings } from '../services/users.js';
 import { adminUpdateRide, deleteRide, confirmSettlement, deleteSettlement } from '../services/rides.js';
 import { rideCostCents, formatEuro } from '../core/saldi.js';
 import { filterByRange, toCsv, toDate } from '../core/statistiche.js';
-import { routeList, routeMap, euroToCents } from '../core/tratte.js';
+import { euroToCents } from '../core/tratte.js';
+import { TratteAdmin } from './tratte-admin.js';
 import { messaggio, formatDate, toInputDate, downloadText } from '../util.js';
 
 export const Admin = {
+  components: { TratteAdmin },
   template: `
     <div class="tabs">
       <button v-for="(l, k) in tabs" :key="k" :class="{ secondary: tab !== k }" @click="tab = k">{{ l }}</button>
@@ -77,6 +79,8 @@ export const Admin = {
       </div>
     </template>
 
+    <TratteAdmin v-if="tab === 'tratte'" />
+
     <div class="card" v-if="tab === 'pagamenti'">
       <h2>Pagamenti</h2>
       <p v-if="!ctx.settlements.length" class="muted">Nessun pagamento.</p>
@@ -95,19 +99,7 @@ export const Admin = {
         <option value="tutti">Tra autista e passeggeri</option>
         <option value="passeggeri">Solo tra i passeggeri</option>
       </select>
-      <h3>Tratte fisse</h3>
-      <p class="muted">Ogni tratta ha km e costo stabiliti: chi guida la sceglie dall'elenco e nessuno deve fare conti.
-        Il costo proposto è km x tariffa, ma puoi arrotondarlo (es. 5,00 euro).</p>
-      <table>
-        <tr><th>Tratta</th><th>Km</th><th>Costo euro</th><th></th></tr>
-        <tr v-for="(t, i) in tratte" :key="i">
-          <td><input v-model="t.name" placeholder="es. Trento - Rovereto"></td>
-          <td style="width:5rem"><input v-model.number="t.km" type="number" step="0.1" min="0.1" @change="proponi(t)"></td>
-          <td style="width:6rem"><input v-model="t.costo" inputmode="decimal" :placeholder="suggerito(t)"></td>
-          <td style="width:4rem"><button class="secondary" @click="tratte.splice(i, 1)">Togli</button></td>
-        </tr>
-      </table>
-      <button class="secondary" style="margin-top:.5rem" @click="tratte.push({ id: '', name: '', km: null, costo: '' })">Aggiungi tratta</button>
+      <p class="muted">La tariffa vale per le destinazioni fuori dalle tratte fisse (scheda Tratte).</p>
       <div class="row" style="margin-top:1rem"><button @click="salvaImpostazioni">Salva impostazioni</button></div>
     </div>
 
@@ -124,7 +116,7 @@ export const Admin = {
   setup() {
     const ctx = inject('ctx');
     const tab = ref('utenti');
-    const tabs = { utenti: 'Utenti', viaggi: 'Viaggi', pagamenti: 'Pagamenti', impostazioni: 'Impostazioni', export: 'Export' };
+    const tabs = { utenti: 'Utenti', viaggi: 'Viaggi', tratte: 'Tratte', pagamenti: 'Pagamenti', impostazioni: 'Impostazioni', export: 'Export' };
     const msg = ref(''); const ok = ref(false);
     const act = async (fn, reload = false) => {
       msg.value = '';
@@ -179,13 +171,8 @@ export const Admin = {
     };
 
     const s = reactive({ costPerKmCents: ctx.settings.costPerKmCents ?? 25, splitMode: ctx.settings.splitMode ?? 'tutti' });
-    const tratte = reactive(routeList(ctx.settings.routes).map((t) => ({ ...t, costo: formatEuro(t.costCents) })));
-    const suggerito = (t) => (t.km > 0 ? formatEuro(rideCostCents(t.km, s.costPerKmCents)) : '');
-    const proponi = (t) => { if (!t.costo) t.costo = suggerito(t); };
     const salvaImpostazioni = () => act(async () => {
-      const righe = tratte.map((t) => ({ id: t.id, name: t.name, km: t.km, costCents: euroToCents(t.costo || suggerito(t)) }));
-      const routes = routeMap(righe);
-      const nuove = { costPerKmCents: Math.round(s.costPerKmCents), splitMode: s.splitMode, routes };
+      const nuove = { costPerKmCents: Math.round(s.costPerKmCents), splitMode: s.splitMode };
       await saveSettings(nuove);
       Object.assign(ctx.settings, nuove);
     });
@@ -210,7 +197,7 @@ export const Admin = {
     ]));
 
     return {
-      ctx, tab, tabs, msg, ok, act, nome, f, viaggi, edit, apri, salva, elimina, blocca, s, tratte, suggerito, proponi, salvaImpostazioni,
+      ctx, tab, tabs, msg, ok, act, nome, f, viaggi, edit, apri, salva, elimina, blocca, s, salvaImpostazioni,
       exportViaggi, exportPagamenti, setUserAdminFields, confirmSettlement, deleteSettlement,
       euro: formatEuro, fmtDate: formatDate, confirm: (t) => window.confirm(t),
     };

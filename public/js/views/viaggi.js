@@ -51,6 +51,7 @@ export const NuovoViaggio = {
         <option v-for="t in tratte" :value="t.id">{{ t.name }} - {{ t.km }} km - {{ euro(t.costCents) }} euro</option>
         <option value="">Altra destinazione (km manuali)</option>
       </select>
+      <p class="muted" v-if="tratta && (tratta.from || tratta.note)">{{ tratta.from }}{{ tratta.to ? ' → ' + tratta.to : '' }} {{ tratta.note }}</p>
       <template v-if="!f.routeId">
         <label>Descrizione (opzionale)</label><input v-model="f.route" placeholder="es. Trento - Rovereto">
         <label>Km</label><input type="number" v-model.number="f.km" min="0.1" step="0.1">
@@ -62,7 +63,7 @@ export const NuovoViaggio = {
     </div>`,
   setup() {
     const ctx = inject('ctx');
-    const tratte = computed(() => routeList(ctx.settings.routes));
+    const tratte = computed(() => routeList(ctx.settings.routes).filter((t) => t.active !== false));
     const f = reactive({ date: toInputDateTime(new Date()), routeId: tratte.value[0]?.id ?? '', route: '', km: null });
     const tratta = computed(() => tratte.value.find((t) => t.id === f.routeId));
     const km = computed(() => (tratta.value ? tratta.value.km : f.km));

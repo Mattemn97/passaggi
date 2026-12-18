@@ -1,6 +1,6 @@
 // Accesso a users/{uid} e settings/global.
 import {
-  db, doc, getDoc, setDoc, updateDoc, collection, getDocs, onSnapshot, serverTimestamp, orderBy, query,
+  db, doc, getDoc, setDoc, updateDoc, deleteField, collection, getDocs, onSnapshot, serverTimestamp, orderBy, query,
 } from '../firebase.js';
 
 /** Crea il profilo alla prima entrata (ruolo 'user'). */
@@ -45,7 +45,17 @@ export async function getSettings() {
   return snap.exists() ? snap.data() : { costPerKmCents: 25, splitMode: 'tutti', routes: {} };
 }
 
-/** Solo admin. */
-export function saveSettings(settings) {
-  return setDoc(doc(db, 'settings', 'global'), settings);
+/** Solo admin: salva solo i campi indicati, senza toccare le tratte. */
+export function saveSettings(fields) {
+  return setDoc(doc(db, 'settings', 'global'), fields, { merge: true });
+}
+
+/** Solo admin: crea o modifica una tratta. */
+export function saveRoute(id, route) {
+  return setDoc(doc(db, 'settings', 'global'), { routes: { [id]: route } }, { merge: true });
+}
+
+/** Solo admin: elimina una tratta (i viaggi già fatti la conservano nel proprio documento). */
+export function deleteRoute(id) {
+  return updateDoc(doc(db, 'settings', 'global'), { [`routes.${id}`]: deleteField() });
 }

@@ -8,7 +8,7 @@ Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hos
 
 ## Funzionalità
 
-- **Tratte fisse:** l'admin definisce le tratte abituali con km e costo stabiliti (proposto da km x tariffa, arrotondabile); per altre destinazioni si inseriscono i km.
+- **Tratte fisse:** nella scheda Admin > Tratte gli admin creano, modificano, disattivano ed eliminano le tratte, ognuna con nome, partenza, arrivo, km, costo (proposto da km x tariffa, arrotondabile) e note. Chi guida le sceglie da un elenco; per altre destinazioni si inseriscono i km.
 - **Viaggi con QR:** l'autista sceglie una tratta fissa o inserisce i km, vede il costo e mostra un QR valido 4 ore. Il passeggero lo scansiona dall'app o con la fotocamera del telefono.
 - **Controlli anti-errore:** niente check-in sul proprio viaggio, niente doppioni, niente QR scaduti o viaggi chiusi. Lo garantiscono le regole di Firestore, non solo l'interfaccia.
 - **Saldi:** costo diviso equamente (tra tutti o solo tra i passeggeri, a scelta dell'admin), saldo netto e pagamenti suggeriti con il minimo numero di trasferimenti.
