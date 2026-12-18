@@ -77,3 +77,20 @@ test('link del QR', () => {
   assert.deepEqual(parseJoinUrl(url), { rideId: 'Ab12', token: 'a'.repeat(32) });
   assert.equal(parseJoinUrl('https://altro.it'), null);
 });
+
+import { routeList, routeId, routeMap, euroToCents } from '../public/js/core/tratte.js';
+
+test('tratte fisse', () => {
+  assert.equal(routeId('Trento - Rovereto (sede)'), 'trento-rovereto-sede');
+  assert.equal(routeId('Città'), 'citta');
+  const m = routeMap([
+    { name: 'Trento - Rovereto', km: 25.04, costCents: 500 },
+    { name: 'Trento - Rovereto', km: 30, costCents: 600 },
+    { name: '', km: 5, costCents: 100 },
+  ]);
+  assert.deepEqual(Object.keys(m), ['trento-rovereto', 'trento-rovereto-2']);
+  assert.equal(m['trento-rovereto'].km, 25);
+  assert.equal(routeList(m)[0].id, 'trento-rovereto');
+  assert.equal(euroToCents('4,50'), 450);
+  assert.equal(euroToCents('abc'), null);
+});

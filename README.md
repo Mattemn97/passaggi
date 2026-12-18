@@ -8,7 +8,8 @@ Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hos
 
 ## Funzionalità
 
-- **Viaggi con QR:** l'autista sceglie una tratta predefinita o inserisce i km, vede il costo e mostra un QR valido 4 ore. Il passeggero lo scansiona dall'app o con la fotocamera del telefono.
+- **Tratte fisse:** l'admin definisce le tratte abituali con km e costo stabiliti (proposto da km x tariffa, arrotondabile); per altre destinazioni si inseriscono i km.
+- **Viaggi con QR:** l'autista sceglie una tratta fissa o inserisce i km, vede il costo e mostra un QR valido 4 ore. Il passeggero lo scansiona dall'app o con la fotocamera del telefono.
 - **Controlli anti-errore:** niente check-in sul proprio viaggio, niente doppioni, niente QR scaduti o viaggi chiusi. Lo garantiscono le regole di Firestore, non solo l'interfaccia.
 - **Saldi:** costo diviso equamente (tra tutti o solo tra i passeggeri, a scelta dell'admin), saldo netto e pagamenti suggeriti con il minimo numero di trasferimenti.
 - **Pagamenti a zero commissioni:** pulsante PayPal.me con importo precompilato; chi paga segna "Ho pagato", chi riceve conferma.

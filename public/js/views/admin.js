@@ -4,6 +4,7 @@ import { setUserAdminFields, saveSettings } from '../services/users.js';
 import { adminUpdateRide, deleteRide, confirmSettlement, deleteSettlement } from '../services/rides.js';
 import { rideCostCents, formatEuro } from '../core/saldi.js';
 import { filterByRange, toCsv, toDate } from '../core/statistiche.js';
+import { routeList, routeMap, euroToCents } from '../core/tratte.js';
 import { messaggio, formatDate, toInputDate, downloadText } from '../util.js';
 
 export const Admin = {
@@ -49,6 +50,7 @@ export const Admin = {
         <div v-if="edit.id === r.id" style="margin-top:.75rem">
           <div class="row">
             <div><label>Km</label><input type="number" step="0.1" min="0.1" v-model.number="edit.km"></div>
+            <div><label>Costo totale (euro)</label><input v-model="edit.costo" inputmode="decimal"></div>
             <div><label>Stato</label>
               <select v-model="edit.status"><option value="open">aperto</option><option value="closed">chiuso</option><option value="annullato">annullato</option></select>
             </div>
@@ -93,12 +95,19 @@ export const Admin = {
         <option value="tutti">Tra autista e passeggeri</option>
         <option value="passeggeri">Solo tra i passeggeri</option>
       </select>
-      <label>Tratte predefinite</label>
-      <div v-for="(t, i) in s.routes" :key="i" class="row" style="margin-bottom:.25rem">
-        <input v-model="t.name" placeholder="Nome tratta"><input v-model.number="t.km" type="number" step="0.1" min="0.1" style="max-width:6rem">
-        <button class="secondary" style="max-width:5rem" @click="s.routes.splice(i, 1)">Togli</button>
-      </div>
-      <button class="secondary" @click="s.routes.push({ name: '', km: null })">Aggiungi tratta</button>
+      <h3>Tratte fisse</h3>
+      <p class="muted">Ogni tratta ha km e costo stabiliti: chi guida la sceglie dall'elenco e nessuno deve fare conti.
+        Il costo proposto è km x tariffa, ma puoi arrotondarlo (es. 5,00 euro).</p>
+      <table>
+        <tr><th>Tratta</th><th>Km</th><th>Costo euro</th><th></th></tr>
+        <tr v-for="(t, i) in tratte" :key="i">
+          <td><input v-model="t.name" placeholder="es. Trento - Rovereto"></td>
+          <td style="width:5rem"><input v-model.number="t.km" type="number" step="0.1" min="0.1" @change="proponi(t)"></td>
+          <td style="width:6rem"><input v-model="t.costo" inputmode="decimal" :placeholder="suggerito(t)"></td>
+          <td style="width:4rem"><button class="secondary" @click="tratte.splice(i, 1)">Togli</button></td>
+        </tr>
+      </table>
+      <button class="secondary" style="margin-top:.5rem" @click="tratte.push({ id: '', name: '', km: null, costo: '' })">Aggiungi tratta</button>
       <div class="row" style="margin-top:1rem"><button @click="salvaImpostazioni">Salva impostazioni</button></div>
     </div>
 
@@ -128,17 +137,26 @@ export const Admin = {
       ctx.rides, f.dal ? new Date(`${f.dal}T00:00`) : null, f.al ? new Date(`${f.al}T23:59:59`) : null,
     ).filter((r) => !f.uid || r.driverId === f.uid || (r.passengers ?? []).includes(f.uid)));
 
-    const edit = reactive({ id: null, km: 0, status: 'open', passengers: [], aggiungi: '' });
+    const edit = reactive({ id: null, km: 0, costo: '', status: 'open', passengers: [], aggiungi: '' });
     const apri = (r) => {
       if (edit.id === r.id) { edit.id = null; return; }
-      Object.assign(edit, { id: r.id, km: r.km, status: r.status, passengers: [...(r.passengers ?? [])], aggiungi: '' });
+      Object.assign(edit, { id: r.id, km: r.km, costo: formatEuro(r.totalCostCents), status: r.status, passengers: [...(r.passengers ?? [])], aggiungi: '' });
     };
     const salva = (r) => {
       const changes = {}; const note = [];
       if (edit.km !== r.km) {
         const km = Math.round(edit.km * 10) / 10;
-        Object.assign(changes, { km, totalCostCents: rideCostCents(km, r.costPerKmCents) });
+        changes.km = km;
         note.push(`km ${r.km} -> ${km}`);
+      }
+      // Il costo scritto a mano vince; se cambiano solo i km di un viaggio a km manuali si ricalcola
+      const costoScritto = euroToCents(edit.costo);
+      if (costoScritto === null) { msg.value = 'Costo non valido.'; ok.value = false; return; }
+      let costo = costoScritto;
+      if (costoScritto === r.totalCostCents && changes.km !== undefined && !r.routeId) costo = rideCostCents(changes.km, r.costPerKmCents);
+      if (costo !== r.totalCostCents) {
+        changes.totalCostCents = costo;
+        note.push(`costo ${formatEuro(r.totalCostCents)} -> ${formatEuro(costo)} euro`);
       }
       if (edit.status !== r.status) { changes.status = edit.status; note.push(`stato ${r.status} -> ${edit.status}`); }
       const prima = (r.passengers ?? []).join(','); const dopo = edit.passengers.join(',');
@@ -160,9 +178,13 @@ export const Admin = {
       act(() => setUserAdminFields(u.id, { disabled: !u.disabled }), true);
     };
 
-    const s = reactive(JSON.parse(JSON.stringify({ costPerKmCents: 25, splitMode: 'tutti', routes: [], ...ctx.settings })));
+    const s = reactive({ costPerKmCents: ctx.settings.costPerKmCents ?? 25, splitMode: ctx.settings.splitMode ?? 'tutti' });
+    const tratte = reactive(routeList(ctx.settings.routes).map((t) => ({ ...t, costo: formatEuro(t.costCents) })));
+    const suggerito = (t) => (t.km > 0 ? formatEuro(rideCostCents(t.km, s.costPerKmCents)) : '');
+    const proponi = (t) => { if (!t.costo) t.costo = suggerito(t); };
     const salvaImpostazioni = () => act(async () => {
-      const routes = s.routes.filter((t) => t.name.trim() && t.km > 0).map((t) => ({ name: t.name.trim(), km: Math.round(t.km * 10) / 10 }));
+      const righe = tratte.map((t) => ({ id: t.id, name: t.name, km: t.km, costCents: euroToCents(t.costo || suggerito(t)) }));
+      const routes = routeMap(righe);
       const nuove = { costPerKmCents: Math.round(s.costPerKmCents), splitMode: s.splitMode, routes };
       await saveSettings(nuove);
       Object.assign(ctx.settings, nuove);
@@ -188,7 +210,7 @@ export const Admin = {
     ]));
 
     return {
-      ctx, tab, tabs, msg, ok, act, nome, f, viaggi, edit, apri, salva, elimina, blocca, s, salvaImpostazioni,
+      ctx, tab, tabs, msg, ok, act, nome, f, viaggi, edit, apri, salva, elimina, blocca, s, tratte, suggerito, proponi, salvaImpostazioni,
       exportViaggi, exportPagamenti, setUserAdminFields, confirmSettlement, deleteSettlement,
       euro: formatEuro, fmtDate: formatDate, confirm: (t) => window.confirm(t),
     };

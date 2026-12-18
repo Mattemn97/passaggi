@@ -3,6 +3,7 @@ import { ref, reactive, computed, inject, onMounted, onBeforeUnmount } from 'htt
 import { createRide, getJoinToken, joinRide, closeRide } from '../services/rides.js';
 import { rideCostCents, formatEuro } from '../core/saldi.js';
 import { joinUrl, parseJoinUrl } from '../core/qr.js';
+import { routeList } from '../core/tratte.js';
 import { messaggio, toInputDateTime, formatDate } from '../util.js';
 
 const STATI = { open: 'aperto', closed: 'chiuso', annullato: 'annullato' };
@@ -46,36 +47,41 @@ export const NuovoViaggio = {
       <h2>Nuovo viaggio</h2>
       <label>Data e ora</label><input type="datetime-local" v-model="f.date">
       <label>Tratta</label>
-      <select v-model="f.routeIdx">
-        <option :value="-1">Km manuali</option>
-        <option v-for="(t, i) in ctx.settings.routes" :value="i">{{ t.name }} ({{ t.km }} km)</option>
+      <select v-model="f.routeId">
+        <option v-for="t in tratte" :value="t.id">{{ t.name }} - {{ t.km }} km - {{ euro(t.costCents) }} euro</option>
+        <option value="">Altra destinazione (km manuali)</option>
       </select>
-      <template v-if="f.routeIdx === -1">
+      <template v-if="!f.routeId">
         <label>Descrizione (opzionale)</label><input v-model="f.route" placeholder="es. Trento - Rovereto">
         <label>Km</label><input type="number" v-model.number="f.km" min="0.1" step="0.1">
       </template>
-      <p>Costo: <strong>{{ euro(costo) }} euro</strong> <span class="muted">({{ euro(ctx.settings.costPerKmCents) }} euro/km)</span></p>
+      <p>Costo: <strong>{{ euro(costo) }} euro</strong>
+        <span class="muted">{{ tratta ? '(tariffa fissa della tratta)' : '(' + euro(ctx.settings.costPerKmCents) + ' euro/km)' }}</span></p>
       <button :disabled="busy || !kmValidi" @click="crea">Crea e mostra QR</button>
       <p v-if="err" class="error">{{ err }}</p>
     </div>`,
   setup() {
     const ctx = inject('ctx');
-    const f = reactive({ date: toInputDateTime(new Date()), routeIdx: ctx.settings.routes?.length ? 0 : -1, route: '', km: null });
-    const tratta = computed(() => ctx.settings.routes?.[f.routeIdx]);
+    const tratte = computed(() => routeList(ctx.settings.routes));
+    const f = reactive({ date: toInputDateTime(new Date()), routeId: tratte.value[0]?.id ?? '', route: '', km: null });
+    const tratta = computed(() => tratte.value.find((t) => t.id === f.routeId));
     const km = computed(() => (tratta.value ? tratta.value.km : f.km));
     const kmValidi = computed(() => km.value > 0 && km.value <= 2000);
-    const costo = computed(() => (kmValidi.value ? rideCostCents(km.value, ctx.settings.costPerKmCents) : 0));
+    const costo = computed(() => {
+      if (tratta.value) return tratta.value.costCents;
+      return kmValidi.value ? rideCostCents(km.value, ctx.settings.costPerKmCents) : 0;
+    });
     const busy = ref(false); const err = ref('');
     const crea = async () => {
       busy.value = true; err.value = '';
       try {
         const id = await createRide({
-          driver: ctx.me, date: new Date(f.date), route: tratta.value?.name ?? f.route.trim(), km: km.value, settings: ctx.settings,
+          driver: ctx.me, date: new Date(f.date), tratta: tratta.value ?? { name: f.route.trim(), km: f.km }, settings: ctx.settings,
         });
         location.hash = `#/qr/${id}`;
       } catch (e) { err.value = messaggio(e); } finally { busy.value = false; }
     };
-    return { ctx, f, costo, kmValidi, busy, err, crea, euro: formatEuro };
+    return { ctx, f, tratte, tratta, costo, kmValidi, busy, err, crea, euro: formatEuro };
   },
 };
 

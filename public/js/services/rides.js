@@ -22,19 +22,23 @@ function newToken() {
   return [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Crea il viaggio e, nello stesso batch, il token segreto del QR. */
-export async function createRide({ driver, date, route, km, settings, hours = 4 }) {
-  const kmR = Math.round(Number(km) * 10) / 10;
+/**
+ * Crea il viaggio e, nello stesso batch, il token segreto del QR.
+ * tratta: { id, name, km, costCents } per una tratta fissa, oppure { name, km } per km manuali.
+ */
+export async function createRide({ driver, date, tratta, settings, hours = 4 }) {
+  const kmR = tratta.id ? tratta.km : Math.round(Number(tratta.km) * 10) / 10;
   const ref = doc(collection(db, 'rides'));
   const b = writeBatch(db);
   b.set(ref, {
     driverId: driver.id,
     driverName: driver.name,
     date: Timestamp.fromDate(date),
-    route: route || '',
+    route: tratta.name || '',
+    routeId: tratta.id || '',
     km: kmR,
     costPerKmCents: settings.costPerKmCents,
-    totalCostCents: rideCostCents(kmR, settings.costPerKmCents),
+    totalCostCents: tratta.id ? tratta.costCents : rideCostCents(kmR, settings.costPerKmCents),
     splitMode: settings.splitMode ?? 'tutti',
     passengers: [],
     passengerNames: {},

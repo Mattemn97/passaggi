@@ -42,7 +42,7 @@ export function setUserAdminFields(uid, fields) {
 
 export async function getSettings() {
   const snap = await getDoc(doc(db, 'settings', 'global'));
-  return snap.exists() ? snap.data() : { costPerKmCents: 25, splitMode: 'tutti', routes: [] };
+  return snap.exists() ? snap.data() : { costPerKmCents: 25, splitMode: 'tutti', routes: {} };
 }
 
 /** Solo admin. */
