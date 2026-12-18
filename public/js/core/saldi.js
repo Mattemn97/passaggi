@@ -38,7 +38,8 @@ export function computeBalances(rides, settlements, splitMode = 'tutti') {
   const add = (uid, v) => { saldo[uid] = (saldo[uid] ?? 0) + v; };
   for (const ride of rides) {
     if (ride.status === 'annullato') continue;
-    for (const [uid, quota] of Object.entries(rideShares(ride, splitMode))) {
+    // Ogni viaggio usa la regola di divisione in vigore quando è stato creato
+    for (const [uid, quota] of Object.entries(rideShares(ride, ride.splitMode ?? splitMode))) {
       add(uid, -quota);
       add(ride.driverId, quota);
     }

@@ -6,6 +6,15 @@ Web app mobile-first per il carpooling tra colleghi: l'autista crea il viaggio e
 
 Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hosting. Niente Cloud Functions: i calcoli avvengono nel browser e le `firestore.rules` impediscono le scritture non permesse.
 
+## Funzionalità
+
+- **Viaggi con QR:** l'autista sceglie una tratta predefinita o inserisce i km, vede il costo e mostra un QR valido 4 ore. Il passeggero lo scansiona dall'app o con la fotocamera del telefono.
+- **Controlli anti-errore:** niente check-in sul proprio viaggio, niente doppioni, niente QR scaduti o viaggi chiusi. Lo garantiscono le regole di Firestore, non solo l'interfaccia.
+- **Saldi:** costo diviso equamente (tra tutti o solo tra i passeggeri, a scelta dell'admin), saldo netto e pagamenti suggeriti con il minimo numero di trasferimenti.
+- **Pagamenti a zero commissioni:** pulsante PayPal.me con importo precompilato; chi paga segna "Ho pagato", chi riceve conferma.
+- **Statistiche:** totale, mese corrente o intervallo a scelta; viaggi e km da autista e da passeggero, con grafico mensile.
+- **Admin:** ruoli e blocco utenti, modifica di qualsiasi viaggio con registro delle modifiche, gestione pagamenti, tariffa e tratte, export CSV con separatore `;`.
+
 ## Requisiti
 
 - Node.js 20 o superiore (con npm)

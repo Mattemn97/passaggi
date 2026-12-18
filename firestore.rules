@@ -49,6 +49,7 @@ service cloud.firestore {
         && request.resource.data.km is number
         && request.resource.data.km > 0 && request.resource.data.km <= 2000
         && request.resource.data.costPerKmCents == settings().costPerKmCents
+        && request.resource.data.splitMode in ['tutti', 'passeggeri']
         && request.resource.data.totalCostCents is int
         && request.resource.data.totalCostCents >= request.resource.data.km * settings().costPerKmCents - 1
         && request.resource.data.totalCostCents <= request.resource.data.km * settings().costPerKmCents + 1

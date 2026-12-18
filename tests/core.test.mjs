@@ -56,3 +56,24 @@ test('statistiche utente e CSV', () => {
   const csv = toCsv([{ n: 'a;b' }], [{ label: 'Nome', value: (r) => r.n }]);
   assert.equal(csv, 'Nome\r\n"a;b"');
 });
+
+import { monthlyKm } from '../public/js/core/statistiche.js';
+import { joinUrl, parseJoinUrl } from '../public/js/core/qr.js';
+
+test('km mensili e regola di divisione salvata nel viaggio', () => {
+  const rides = [
+    { driverId: 'u', passengers: [], km: 10, date: '2026-01-05' },
+    { driverId: 'x', passengers: ['u'], km: 4, date: '2026-01-20' },
+    { driverId: 'u', passengers: [], km: 3, date: '2025-12-01' },
+  ];
+  assert.deepEqual(monthlyKm(rides, 'u').map((m) => m.mese), ['2025-12', '2026-01']);
+  assert.equal(monthlyKm(rides, 'u')[1].kmPasseggero, 4);
+  const s = computeBalances([{ driverId: 'd', passengers: ['a'], totalCostCents: 1000, splitMode: 'passeggeri' }], [], 'tutti');
+  assert.deepEqual(s, { a: -1000, d: 1000 });
+});
+
+test('link del QR', () => {
+  const url = joinUrl('https://x.web.app', 'Ab12', 'a'.repeat(32));
+  assert.deepEqual(parseJoinUrl(url), { rideId: 'Ab12', token: 'a'.repeat(32) });
+  assert.equal(parseJoinUrl('https://altro.it'), null);
+});

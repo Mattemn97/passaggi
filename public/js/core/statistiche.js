@@ -47,3 +47,18 @@ export function toCsv(rows, columns) {
   for (const row of rows) righe.push(columns.map((c) => cella(c.value(row))).join(';'));
   return righe.join('\r\n');
 }
+
+/** Km per mese (chiave "AAAA-MM") da autista e da passeggero, in ordine cronologico. */
+export function monthlyKm(rides, uid) {
+  const mesi = {};
+  for (const r of rides) {
+    if (r.status === 'annullato') continue;
+    const daAutista = r.driverId === uid;
+    if (!daAutista && !(r.passengers ?? []).includes(uid)) continue;
+    const d = toDate(r.date);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    mesi[k] ??= { mese: k, kmAutista: 0, kmPasseggero: 0 };
+    mesi[k][daAutista ? 'kmAutista' : 'kmPasseggero'] += Number(r.km) || 0;
+  }
+  return Object.values(mesi).sort((a, b) => a.mese.localeCompare(b.mese));
+}

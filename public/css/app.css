@@ -29,3 +29,10 @@ button:disabled { opacity: .5; cursor: default; }
 .ok { color: var(--ok); }
 table { width: 100%; border-collapse: collapse; }
 td, th { padding: .5rem .25rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+a.btn { display: inline-block; text-align: center; padding: .6rem 1rem; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; }
+a.btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.qr { display: flex; justify-content: center; padding: 1rem; background: #fff; border-radius: 12px; margin: 1rem auto; width: fit-content; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+.stats div { background: var(--bg); border-radius: 8px; padding: .5rem; }
+.stats strong { display: block; font-size: 1.4rem; }
+.tabs { display: flex; gap: .25rem; flex-wrap: wrap; margin-bottom: 1rem; }

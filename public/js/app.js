@@ -1,24 +1,15 @@
 // Avvio dell'app: autenticazione, profilo e navigazione a hash (#/profilo, #/admin).
-import { createApp, reactive, ref, onMounted, computed } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
+import { createApp, reactive, ref, computed, provide } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
 import {
   auth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile,
 } from './firebase.js';
-import {
-  ensureProfile, watchProfile, updateMyProfile, listUsers, setUserAdminFields, getSettings, saveSettings,
-} from './services/users.js';
-
-/** Traduce i codici d'errore Firebase più comuni. */
-function messaggio(e) {
-  const map = {
-    'auth/invalid-credential': 'Email o password errate.',
-    'auth/email-already-in-use': 'Email già registrata.',
-    'auth/weak-password': 'Password troppo corta (minimo 6 caratteri).',
-    'auth/popup-closed-by-user': 'Accesso annullato.',
-    'permission-denied': 'Operazione non permessa.',
-  };
-  return map[e?.code] ?? e?.message ?? String(e);
-}
+import { ensureProfile, watchProfile, updateMyProfile, listUsers, getSettings } from './services/users.js';
+import { watchRides, watchSettlements } from './services/rides.js';
+import { messaggio } from './util.js';
+import { Viaggi, NuovoViaggio, QrViaggio, Scansiona, Join } from './views/viaggi.js';
+import { Statistiche, Saldi } from './views/personale.js';
+import { Admin } from './views/admin.js';
 
 const Login = {
   template: `
@@ -82,102 +73,86 @@ const Profilo = {
   },
 };
 
-const Admin = {
-  props: ['profile'],
-  template: `
-    <div class="card">
-      <h2>Utenti</h2>
-      <p class="muted">Scegli il ruolo dall'elenco. Un utente bloccato non può più usare il sito.</p>
-      <table>
-        <tr><th>Nome</th><th>Ruolo</th><th></th></tr>
-        <tr v-for="u in users" :key="u.id">
-          <td>{{ u.name }}<br><small class="muted">{{ u.email }}</small></td>
-          <td>
-            <select :value="u.role" :disabled="u.id === profile.id" @change="setRole(u, $event.target.value)">
-              <option value="user">user</option><option value="admin">admin</option>
-            </select>
-          </td>
-          <td>
-            <button v-if="u.id !== profile.id" :class="u.disabled ? 'secondary' : 'danger'" @click="toggle(u)">
-              {{ u.disabled ? 'Sblocca' : 'Blocca' }}
-            </button>
-          </td>
-        </tr>
-      </table>
-    </div>
-    <div class="card">
-      <h2>Impostazioni</h2>
-      <label>Tariffa al km (centesimi)</label><input v-model.number="settings.costPerKmCents" type="number" min="1" step="1">
-      <label>Divisione del costo</label>
-      <select v-model="settings.splitMode">
-        <option value="tutti">Tra autista e passeggeri</option>
-        <option value="passeggeri">Solo tra i passeggeri</option>
-      </select>
-      <div class="row" style="margin-top:1rem"><button @click="saveSet">Salva impostazioni</button></div>
-    </div>
-    <p v-if="msg" class="error">{{ msg }}</p>`,
-  setup() {
-    const users = ref([]); const msg = ref('');
-    const settings = reactive({ costPerKmCents: 25, splitMode: 'tutti', routes: [] });
-    const load = async () => {
-      try { users.value = await listUsers(); Object.assign(settings, await getSettings()); } catch (e) { msg.value = messaggio(e); }
-    };
-    const act = async (fn) => { msg.value = ''; try { await fn(); await load(); } catch (e) { msg.value = messaggio(e); } };
-    onMounted(load);
-    return {
-      users, msg, settings,
-      setRole: (u, role) => act(() => setUserAdminFields(u.id, { role })),
-      toggle: (u) => {
-        if (!u.disabled && !confirm(`Bloccare ${u.name}?`)) return;
-        act(() => setUserAdminFields(u.id, { disabled: !u.disabled }));
-      },
-      saveSet: () => act(() => saveSettings({ ...settings, costPerKmCents: Math.round(settings.costPerKmCents) })),
-    };
-  },
-};
-
-const Home = {
-  template: `<div class="card"><h2>Viaggi</h2><p class="muted">Creazione viaggi e check-in con QR in arrivo nella prossima fase.</p></div>`,
-};
-
 /** Converte un reactive in ref singoli per v-model nei template. */
 function toRefsLite(obj) {
   return Object.fromEntries(Object.keys(obj).map((k) => [k, computed({ get: () => obj[k], set: (v) => { obj[k] = v; } })]));
 }
 
 const App = {
-  components: { Login, Profilo, Admin, Home },
+  components: { Login, Profilo, Admin, Viaggi, NuovoViaggio, QrViaggio, Scansiona, Join, Statistiche, Saldi },
   template: `
     <header><h1>Passaggi</h1><button v-if="user" class="secondary" @click="logout">Esci</button></header>
     <main v-if="loading"><p class="muted">Caricamento...</p></main>
     <main v-else-if="!user"><Login /></main>
     <main v-else-if="profile && profile.disabled"><div class="card error">Account bloccato. Contatta un amministratore.</div></main>
-    <template v-else-if="profile">
+    <template v-else-if="ready">
       <nav>
-        <a href="#/" :class="{ on: route === '/' }">Viaggi</a>
-        <a href="#/profilo" :class="{ on: route === '/profilo' }">Profilo</a>
-        <a v-if="profile.role === 'admin'" href="#/admin" :class="{ on: route === '/admin' }">Admin</a>
+        <a href="#/" :class="{ on: page === '' }">Viaggi</a>
+        <a href="#/saldi" :class="{ on: page === 'saldi' }">Saldi</a>
+        <a href="#/statistiche" :class="{ on: page === 'statistiche' }">Statistiche</a>
+        <a href="#/profilo" :class="{ on: page === 'profilo' }">Profilo</a>
+        <a v-if="profile.role === 'admin'" href="#/admin" :class="{ on: page === 'admin' }">Admin</a>
       </nav>
       <main>
-        <Profilo v-if="route === '/profilo'" :profile="profile" :key="profile.id" />
-        <Admin v-else-if="route === '/admin' && profile.role === 'admin'" :profile="profile" />
-        <Home v-else />
+        <p v-if="err" class="error">{{ err }}</p>
+        <NuovoViaggio v-if="page === 'nuovo'" />
+        <QrViaggio v-else-if="page === 'qr'" :ride-id="parts[1]" :key="parts[1]" />
+        <Scansiona v-else-if="page === 'scansiona'" />
+        <Join v-else-if="page === 'join'" :ride-id="parts[1]" :token="parts[2]" />
+        <Saldi v-else-if="page === 'saldi'" />
+        <Statistiche v-else-if="page === 'statistiche'" />
+        <Profilo v-else-if="page === 'profilo'" :profile="profile" :key="profile.id" />
+        <Admin v-else-if="page === 'admin' && profile.role === 'admin'" />
+        <Viaggi v-else />
       </main>
-    </template>`,
+    </template>
+    <main v-else><p class="muted">Caricamento dati...</p></main>`,
   setup() {
-    const user = ref(null); const profile = ref(null); const loading = ref(true);
-    const route = ref(location.hash.slice(1) || '/');
-    window.addEventListener('hashchange', () => { route.value = location.hash.slice(1) || '/'; });
-    let stop = null;
+    const user = ref(null); const profile = ref(null); const loading = ref(true); const err = ref('');
+    const ctx = reactive({ me: null, rides: [], settlements: [], users: [], usersById: {}, settings: {}, reloadUsers: null });
+    provide('ctx', ctx);
+    const loaded = reactive({ rides: false, settlements: false, base: false });
+    const ready = computed(() => profile.value && loaded.rides && loaded.settlements && loaded.base);
+
+    const hash = ref(location.hash.slice(2));
+    window.addEventListener('hashchange', () => { hash.value = location.hash.slice(2); });
+    const parts = computed(() => hash.value.split('/'));
+    const page = computed(() => parts.value[0]);
+
+    const reloadUsers = async () => {
+      ctx.users = await listUsers();
+      ctx.usersById = Object.fromEntries(ctx.users.map((u) => [u.id, u]));
+    };
+    ctx.reloadUsers = reloadUsers;
+
+    let stops = [];
+    const stopAll = () => { stops.forEach((f) => f()); stops = []; };
+    const fail = (e) => { err.value = messaggio(e); };
+    // Avvia gli ascolti solo con profilo attivo: le regole negano la lettura agli utenti bloccati
+    const startData = async () => {
+      if (stops.length > 1) return;
+      stops.push(watchRides((r) => { ctx.rides = r; loaded.rides = true; }, fail));
+      stops.push(watchSettlements((s) => { ctx.settlements = s; loaded.settlements = true; }, fail));
+      try {
+        await reloadUsers();
+        ctx.settings = await getSettings();
+        loaded.base = true;
+      } catch (e) { fail(e); }
+    };
+
     onAuthStateChanged(auth, async (u) => {
-      stop?.(); stop = null; profile.value = null; user.value = u;
+      stopAll(); profile.value = null; user.value = u;
+      Object.assign(loaded, { rides: false, settlements: false, base: false });
       if (u) {
-        await ensureProfile(u);
-        stop = watchProfile(u.uid, (p) => { profile.value = p; });
+        try { await ensureProfile(u); } catch (e) { fail(e); }
+        stops.push(watchProfile(u.uid, (p) => {
+          profile.value = p; ctx.me = p;
+          if (p && !p.disabled) startData();
+        }));
       }
       loading.value = false;
     });
-    return { user, profile, loading, route, logout: () => signOut(auth) };
+    return { user, profile, loading, ready, err, page, parts, logout: () => signOut(auth) };
   },
 };
 
