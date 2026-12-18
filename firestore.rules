@@ -1,0 +1,128 @@
+rules_version = '2';
+
+// Regole di sicurezza: tutta la logica gira nel client, queste regole sono l'unica barriera.
+// Ruoli in users/{uid}.role ('user' | 'admin'). Il primo admin si imposta a mano dalla console Firebase.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function userDoc(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function me() { return get(userDoc(request.auth.uid)).data; }
+    // Utente con profilo e non bloccato
+    function active() {
+      return signedIn() && exists(userDoc(request.auth.uid)) && me().disabled != true;
+    }
+    function isAdmin() { return active() && me().role == 'admin'; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function settings() { return get(/databases/$(database)/documents/settings/global).data; }
+
+    // Impostazioni globali: tariffa, tratte, regole di divisione
+    match /settings/{doc} {
+      allow read: if active();
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read: if active() || (signedIn() && request.auth.uid == uid);
+      // Alla prima registrazione: sempre 'user', mai bloccato
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'user'
+        && request.resource.data.disabled == false
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80;
+      // L'utente modifica il proprio profilo ma mai ruolo, blocco ed email
+      allow update: if isAdmin()
+        || (active() && request.auth.uid == uid
+            && !changed().hasAny(['role', 'disabled', 'email', 'createdAt']));
+      allow delete: if isAdmin();
+    }
+
+    match /rides/{rideId} {
+      allow read: if active();
+
+      // L'autista crea un viaggio aperto, senza passeggeri, con la tariffa in vigore
+      allow create: if active()
+        && request.resource.data.driverId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.passengers.size() == 0
+        && request.resource.data.passengerNames.size() == 0
+        && request.resource.data.km is number
+        && request.resource.data.km > 0 && request.resource.data.km <= 2000
+        && request.resource.data.costPerKmCents == settings().costPerKmCents
+        && request.resource.data.totalCostCents is int
+        && request.resource.data.totalCostCents >= request.resource.data.km * settings().costPerKmCents - 1
+        && request.resource.data.totalCostCents <= request.resource.data.km * settings().costPerKmCents + 1
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(12, 'h');
+
+      allow update: if isAdmin() || driverCloses() || passengerJoins(rideId);
+      allow delete: if isAdmin();
+
+      // L'autista può solo chiudere il proprio viaggio
+      function driverCloses() {
+        return active() && resource.data.driverId == request.auth.uid
+          && resource.data.status == 'open'
+          && request.resource.data.status == 'closed'
+          && changed().hasOnly(['status']);
+      }
+
+      // Il passeggero aggiunge solo se stesso, con il token del QR, entro la scadenza
+      function passengerJoins(rideId) {
+        let uid = request.auth.uid;
+        let joinPath = /databases/$(database)/documents/rides/$(rideId)/joins/$(uid);
+        let secret = get(/databases/$(database)/documents/rides/$(rideId)/private/join).data;
+        return active()
+          && resource.data.status == 'open'
+          && request.time < resource.data.expiresAt
+          && uid != resource.data.driverId
+          && !(uid in resource.data.passengers)
+          && changed().hasOnly(['passengers', 'passengerNames'])
+          && request.resource.data.passengers == resource.data.passengers.concat([uid])
+          && request.resource.data.passengerNames.diff(resource.data.passengerNames).affectedKeys().hasOnly([uid])
+          && existsAfter(joinPath)
+          && getAfter(joinPath).data.token == secret.token;
+      }
+
+      // Token del QR: lo vedono solo autista e admin
+      match /private/{doc} {
+        allow read: if isAdmin()
+          || (active() && get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid);
+        allow create: if active() && doc == 'join'
+          && getAfter(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid
+          && request.resource.data.token is string && request.resource.data.token.size() >= 16;
+        allow update, delete: if isAdmin();
+      }
+
+      // Prova di check-in del passeggero (scritta nello stesso batch dell'aggiunta)
+      match /joins/{uid} {
+        allow read: if isAdmin() || (active() && request.auth.uid == uid);
+        allow create: if active() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['token', 'at'])
+          && request.resource.data.at == request.time;
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Pagamenti tra utenti: il pagatore crea 'pending', il ricevente (o admin) conferma
+    match /settlements/{id} {
+      allow read: if active();
+      allow create: if active()
+        && request.resource.data.fromUser == request.auth.uid
+        && request.resource.data.toUser != request.auth.uid
+        && exists(userDoc(request.resource.data.toUser))
+        && request.resource.data.amountCents is int
+        && request.resource.data.amountCents > 0
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.confirmedAt == null;
+      allow update: if isAdmin()
+        || (active() && resource.data.toUser == request.auth.uid
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'confirmed'
+            && request.resource.data.confirmedAt == request.time
+            && changed().hasOnly(['status', 'confirmedAt']));
+      allow delete: if isAdmin()
+        || (active() && resource.data.fromUser == request.auth.uid && resource.data.status == 'pending');
+    }
+  }
+}

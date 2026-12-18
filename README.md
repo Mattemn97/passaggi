@@ -1,0 +1,61 @@
+# Passaggi
+
+Web app mobile-first per il carpooling tra colleghi: l'autista crea il viaggio e mostra un QR, i passeggeri lo scansionano, il costo (`km x tariffa`) si divide in automatico e i saldi si compensano con il minimo numero di pagamenti (PayPal.me, zero commissioni).
+
+Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hosting. Niente Cloud Functions: i calcoli avvengono nel browser e le `firestore.rules` impediscono le scritture non permesse.
+
+## Requisiti
+
+- Node.js 20 o superiore (con npm)
+- Un account Google
+
+Non serve installare altro: `firebase-tools` viene lanciato con `npx`.
+
+## Installazione e pubblicazione
+
+```bash
+git clone https://github.com/Mattemn97/passaggi.git
+cd passaggi
+npm run setup
+```
+
+Lo script:
+
+1. controlla Node e il login a Firebase (se manca apre il browser);
+2. crea un nuovo progetto Firebase o ne collega uno esistente (`npm run setup -- --project <id>`);
+3. crea il database Firestore (regione `eur3`, modificabile con `--location`);
+4. crea la web app e genera `public/js/firebase-config.js` (escluso da git);
+5. ti chiede di abilitare in console gli accessi **Google** ed **Email/Password**;
+6. pubblica regole, indici e sito su `https://<id>.web.app`.
+
+Per le modifiche successive basta `npm run deploy`.
+
+## Primo amministratore
+
+1. Entra nel sito e registrati.
+2. Nella console Firebase apri Firestore > `users` > il tuo documento e cambia `role` da `user` ad `admin`.
+3. Da qui in poi gestisci tutto dalla sezione **Admin** del sito: ruolo di ogni utente dall'elenco, blocco e sblocco degli account, tariffa al km.
+
+## Comandi
+
+| Comando | Cosa fa |
+|---|---|
+| `npm run setup` | Configurazione guidata e primo deploy |
+| `npm run deploy` | Test e deploy di regole, indici e sito |
+| `npm run dev` | Sito in locale su http://localhost:5000 (usa il progetto reale) |
+| `npm test` | Test della logica di calcolo e dello script |
+
+## Struttura
+
+```
+public/            sito statico (Vue 3 da CDN, niente build)
+  js/core/         logica pura: costi, saldi, Minimum Cash Flow, statistiche, CSV
+  js/services/     accesso a Firestore
+scripts/           setup e deploy locale
+firestore.rules    sicurezza: ruoli, check-in con token, pagamenti
+tests/             test con node --test
+```
+
+## Licenza
+
+MIT

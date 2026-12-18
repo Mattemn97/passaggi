@@ -1,0 +1,7 @@
+node_modules/
+public/js/firebase-config.js
+.firebaserc
+.firebase/
+*-debug.log
+.env
+.claude/

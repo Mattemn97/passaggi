@@ -1,0 +1,16 @@
+{
+  "name": "passaggi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Carpooling tra colleghi: viaggi con check-in via QR, divisione costi e compensazione dei saldi. Firebase piano Spark.",
+  "license": "MIT",
+  "author": "Matteo Filippini",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "setup": "node scripts/setup-and-deploy.mjs",
+    "deploy": "npm test && node scripts/setup-and-deploy.mjs --deploy-only",
+    "dev": "npx --yes firebase-tools@15.34 serve --only hosting",
+    "test": "node --test \"tests/*.test.mjs\""
+  }
+}
