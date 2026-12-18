@@ -105,7 +105,7 @@ test('codici d\'invito', () => {
 });
 
 import { groupStats } from '../public/js/core/statistiche.js';
-import { reverseRoute } from '../public/js/core/tratte.js';
+import { returnRoute } from '../public/js/core/tratte.js';
 
 test('classifica del gruppo e CO2', () => {
   const g = groupStats([
@@ -121,11 +121,8 @@ test('classifica del gruppo e CO2', () => {
 });
 
 test('tratta di ritorno', () => {
-  const routes = {
-    'trento-bolzano': { name: 'Trento - Bolzano', from: 'Trento', to: 'Bolzano' },
-    'bolzano-trento': { name: 'Bolzano - Trento', from: 'Bolzano', to: 'Trento' },
-    'x-y': { name: 'X - Y' },
-  };
-  assert.equal(reverseRoute(routes, 'trento-bolzano').id, 'bolzano-trento');
-  assert.equal(reverseRoute(routes, 'x-y'), null);
+  const routes = { 'trento-bolzano': { name: 'Trento - Bolzano', km: 50, costCents: 1395 }, off: { name: 'A - B', active: false } };
+  assert.deepEqual(returnRoute(routes, 'trento-bolzano'), { id: 'trento-bolzano', name: 'Bolzano - Trento', km: 50, costCents: 1395 });
+  assert.equal(returnRoute(routes, 'off'), null);
+  assert.equal(returnRoute(routes, 'nessuna'), null);
 });

@@ -45,12 +45,12 @@ export function normalizeRoute(input) {
   };
 }
 
-/** Tratta inversa (arrivo e partenza scambiati) tra quelle attive; null se non esiste. */
-export function reverseRoute(routes, routeIdAndata) {
+/**
+ * Tratta per il ritorno: stessi km e costo dell'andata, nome con partenza e arrivo scambiati.
+ * null se la tratta dell'andata non esiste più o è disattivata.
+ */
+export function returnRoute(routes, routeIdAndata) {
   const andata = routes?.[routeIdAndata];
-  if (!andata) return null;
-  const inversa = routeList(routes).find((r) => r.active !== false && r.id !== routeIdAndata
-    && ((andata.from && r.from === andata.to && r.to === andata.from)
-      || r.name === andata.name.split(' - ').reverse().join(' - ')));
-  return inversa ?? null;
+  if (!andata || andata.active === false) return null;
+  return { ...andata, id: routeIdAndata, name: andata.name.split(' - ').reverse().join(' - ') };
 }

@@ -3,7 +3,7 @@ import { ref, reactive, computed, inject, onMounted, onBeforeUnmount } from 'htt
 import { createRide, getJoinToken, joinRide, closeRide } from '../services/rides.js';
 import { formatEuro, splitCents } from '../core/saldi.js';
 import { joinUrl, parseJoinUrl } from '../core/qr.js';
-import { routeList, reverseRoute } from '../core/tratte.js';
+import { routeList, returnRoute } from '../core/tratte.js';
 import { messaggio, toInputDateTime, formatDate } from '../util.js';
 
 const STATI = { open: ['aperto', 'accent'], closed: ['chiuso', ''], annullato: ['annullato', 'danger'] };
@@ -75,8 +75,8 @@ export const Viaggi = {
       if (!confirm('Chiudere il viaggio? Nessuno potrà più aggiungersi.')) return;
       try { await closeRide(r.id); } catch (e) { err.value = messaggio(e); }
     };
-    // Il ritorno si offre solo se esiste la tratta inversa e non è già stato creato
-    const ritorno = (r) => (r.returnOf || ctx.rides.some((x) => x.returnOf === r.id) ? null : reverseRoute(ctx.settings.routes, r.routeId));
+    // Il ritorno usa la stessa tratta (stesso costo) e si offre una sola volta per ogni andata
+    const ritorno = (r) => (r.returnOf || ctx.rides.some((x) => x.returnOf === r.id) ? null : returnRoute(ctx.settings.routes, r.routeId));
     const busy = ref(false);
     const creaRitorno = async (r) => {
       const t = ritorno(r);
