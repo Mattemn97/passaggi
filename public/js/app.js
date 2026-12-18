@@ -7,7 +7,7 @@ import {
 import { watchProfile, updateMyProfile, setFavoriteRoutes, listUsers, getSettings } from './services/users.js';
 import { watchRides, watchSettlements } from './services/rides.js';
 import { messaggio } from './util.js';
-import { ACCENTI, TEMI, leggiAspetto, applicaAspetto } from './tema.js';
+import { ACCENTI, TEMI, leggiAspetto, applicaAspetto, aggiornaColoreBarra } from './tema.js';
 import { routeList } from './core/tratte.js';
 import { formatEuro } from './core/saldi.js';
 import { Viaggi, NuovoViaggio, QrViaggio, Scansiona, Join } from './views/viaggi.js';
@@ -91,7 +91,7 @@ const Profilo = {
       <div class="card">
         <h2>Aspetto</h2>
         <label>Tema</label>
-        <div class="tabs">
+        <div class="segmented" role="group" aria-label="Tema">
           <button v-for="t in temi" :key="t.id" :class="{ on: aspetto.tema === t.id }" @click="aspetto.tema = t.id; applica()">{{ t.nome }}</button>
         </div>
         <label>Colore</label>
@@ -143,14 +143,14 @@ function toRefsLite(obj) {
 const App = {
   components: { Icona, Login, InvitoRichiesto, Profilo, Admin, Viaggi, NuovoViaggio, QrViaggio, Scansiona, Join, Statistiche, Saldi },
   template: `
-    <header class="topbar">
+    <header class="topbar" :class="{ scrolled }">
       <div class="topbar-in">
         <a class="brand" href="#/">
           <span class="brand-mark"><Icona nome="auto" style="width:22px;height:22px" /></span>
           <span>Passaggi<small class="muted">tra colleghi</small></span>
         </a>
         <nav class="nav" v-if="ready">
-          <a v-for="v in voci" :key="v.id" :href="'#/' + v.id" :class="{ on: sezione === v.id }">
+          <a v-for="v in voci" :key="v.id" :href="'#/' + v.id" :class="{ on: sezione === v.id }" :aria-current="sezione === v.id ? 'page' : null">
             <Icona :nome="v.icona" />{{ v.nome }}
           </a>
         </nav>
@@ -182,6 +182,11 @@ const App = {
     provide('ctx', ctx);
     const loaded = reactive({ rides: false, settlements: false, base: false });
     const ready = computed(() => profile.value && !profile.value.disabled && loaded.rides && loaded.settlements && loaded.base);
+
+    // Top app bar: cambia superficie quando il contenuto scorre sotto di essa
+    const scrolled = ref(false);
+    window.addEventListener('scroll', () => { scrolled.value = window.scrollY > 0; }, { passive: true });
+    aggiornaColoreBarra();
 
     const hash = ref(location.hash.slice(2));
     window.addEventListener('hashchange', () => { hash.value = location.hash.slice(2); window.scrollTo(0, 0); });
@@ -229,7 +234,7 @@ const App = {
         }));
       } else loading.value = false;
     });
-    return { user, profile, loading, ready, err, senzaProfilo, page, parts, sezione, voci, logout: () => signOut(auth) };
+    return { scrolled, user, profile, loading, ready, err, senzaProfilo, page, parts, sezione, voci, logout: () => signOut(auth) };
   },
 };
 

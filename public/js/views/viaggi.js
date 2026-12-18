@@ -43,10 +43,10 @@ export const Viaggi = {
   template: `
     <div class="page-head">
       <h1>I miei viaggi</h1>
-      <a class="btn" href="#/nuovo">Nuovo viaggio</a>
-      <a class="btn secondary" href="#/scansiona">Scansiona QR</a>
+      <a class="btn tonal" href="#/scansiona">Scansiona QR</a>
     </div>
-    <div class="tabs">
+    <a class="fab" href="#/nuovo"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>Nuovo viaggio</a>
+    <div class="segmented" role="group" aria-label="Filtro viaggi">
       <button :class="{ on: filtro === 'tutti' }" @click="filtro = 'tutti'">Tutti ({{ mine.length }})</button>
       <button :class="{ on: filtro === 'autista' }" @click="filtro = 'autista'">Da autista</button>
       <button :class="{ on: filtro === 'passeggero' }" @click="filtro = 'passeggero'">Da passeggero</button>
@@ -55,7 +55,7 @@ export const Viaggi = {
       <p>Nessun viaggio qui.</p>
       <p>Se guidi tu crea un viaggio e mostra il QR; se sei passeggero scansiona il QR dell'autista.</p>
     </div>
-    <div class="grid cols">
+    <div class="grid cols con-fab">
       <div class="card" v-for="r in lista" :key="r.id">
         <SchedaViaggio :r="r" />
         <div class="actions" v-if="r.driverId === ctx.me.id && r.status !== 'annullato'">

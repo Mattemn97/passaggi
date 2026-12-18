@@ -1,5 +1,5 @@
 // Service worker: rete prima, copia locale se si è offline (solo file del sito, mai i dati di Firestore).
-const CACHE = 'passaggi-v1';
+const CACHE = 'passaggi-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(

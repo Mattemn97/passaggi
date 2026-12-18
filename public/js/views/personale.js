@@ -9,7 +9,7 @@ import { coloreAccento } from '../tema.js';
 export const Statistiche = {
   template: `
     <div class="page-head"><h1>Statistiche</h1></div>
-    <div class="tabs">
+    <div class="segmented" role="group" aria-label="Periodo">
       <button :class="{ on: periodo === 'mese' }" @click="periodo = 'mese'">Questo mese</button>
       <button :class="{ on: periodo === 'tot' }" @click="periodo = 'tot'">Totale</button>
       <button :class="{ on: periodo === 'custom' }" @click="periodo = 'custom'">Intervallo</button>
