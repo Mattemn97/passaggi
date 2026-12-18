@@ -2,7 +2,7 @@
 
 Web app mobile-first per il carpooling tra colleghi: l'autista crea il viaggio e mostra un QR, i passeggeri lo scansionano, il costo della tratta (tariffa fissa decisa dagli admin) si divide in parti uguali tra autista e passeggeri e i saldi si compensano con il minimo numero di pagamenti (PayPal.me, zero commissioni).
 
-**Demo live:** https://passaggi-trentini.web.app
+**Demo live:** _ancora da implementare_
 
 Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hosting. Niente Cloud Functions: i calcoli avvengono nel browser e le `firestore.rules` impediscono le scritture non permesse.
 
