@@ -14,6 +14,7 @@ Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hos
 - **Saldi:** costo diviso in parti uguali tra autista e passeggeri, saldo netto e pagamenti suggeriti con il minimo numero di trasferimenti.
 - **Pagamenti a zero commissioni:** pulsante PayPal.me con importo precompilato; chi paga segna "Ho pagato", chi riceve conferma.
 - **Statistiche:** totale, mese corrente o intervallo a scelta; viaggi e km da autista e da passeggero, con grafico mensile.
+- **Solo su invito:** per entrare serve un link o un codice d'invito creato da un admin, valido 24 ore; senza invito non si vede nulla, nemmeno dopo il login.
 - **Aspetto:** tema chiaro, scuro o automatico e sei colori d'accento; layout pensato per il telefono che si allarga su PC.
 - **Admin:** ruoli e blocco utenti, modifica di qualsiasi viaggio con registro delle modifiche, gestione pagamenti e tratte, export CSV con separatore `;`.
 
@@ -45,7 +46,7 @@ Per le modifiche successive basta `npm run deploy`.
 
 ## Primo amministratore
 
-1. Entra nel sito una volta (con Google o registrandoti con email).
+1. Entra nel sito una volta (con Google o registrandoti con email). Il primo accesso chiede un invito: per il primo admin non serve, ci pensa il comando del punto 2.
 2. Dal PC lancia `npm run admin -- tua@email.it`.
 3. Ricarica il sito: compare la sezione **Admin**, da cui gestisci ruoli e blocchi degli altri utenti, tratte, viaggi ed export.
 

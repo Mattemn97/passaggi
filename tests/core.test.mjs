@@ -93,3 +93,13 @@ test('validazione tratta', () => {
   assert.equal(normalizeRoute({ name: 'x', km: 0, costo: '1' }).ok, false);
   assert.equal(normalizeRoute({ name: 'x', km: 5, costo: 'abc' }).ok, false);
 });
+
+import { nuovoCodice, inviteUrl, formatCode, cleanCode } from '../public/js/core/inviti.js';
+
+test('codici d\'invito', () => {
+  const c = nuovoCodice((n) => new Uint8Array(n).fill(33));
+  assert.equal(c, 'BBBBBBBBBBBB');
+  assert.equal(formatCode('ABCDEFGHJKLM'), 'ABCD-EFGH-JKLM');
+  assert.equal(cleanCode(' abcd-efgh-jklm '), 'ABCDEFGHJKLM');
+  assert.equal(cleanCode(inviteUrl('ABCDEFGHJKLM', 'https://x.web.app')), 'ABCDEFGHJKLM');
+});

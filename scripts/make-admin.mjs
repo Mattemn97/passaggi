@@ -49,7 +49,26 @@ async function promuovi(token) {
     } }),
   });
   const docs = (await res.json()).filter?.((r) => r.document) ?? [];
-  if (!docs.length) fail(`nessun utente con email ${email}: entra prima nel sito almeno una volta.`);
+  if (!docs.length) {
+    // Primo admin: ha fatto il login ma non ha ancora un profilo (manca l'invito). Lo crea qui.
+    const look = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${project}/accounts:lookup`, {
+      method: 'POST', headers: { ...headers, 'x-goog-user-project': project }, body: JSON.stringify({ email: [email] }),
+    });
+    const acc = (await look.json()).users?.[0];
+    if (!acc) fail(`nessun account con email ${email}: entra prima nel sito almeno una volta.`);
+    const crea = await fetch(`${base}/users?documentId=${acc.localId}`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ fields: {
+        name: { stringValue: acc.displayName || email }, email: { stringValue: acc.email },
+        role: { stringValue: 'admin' }, disabled: { booleanValue: false }, invite: { stringValue: 'primo-admin' },
+        paypalMeUsername: { stringValue: '' }, phone: { stringValue: '' }, iban: { stringValue: '' },
+        createdAt: { timestampValue: new Date().toISOString() },
+      } }),
+    });
+    if (!crea.ok) fail(`creazione profilo non riuscita (${crea.status}).`);
+    console.log(`${email} ora è admin di ${project}.`);
+    return;
+  }
   const name = docs[0].document.name;
   const upd = await fetch(`https://firestore.googleapis.com/v1/${name}?updateMask.fieldPaths=role`, {
     method: 'PATCH', headers, body: JSON.stringify({ fields: { role: { stringValue: 'admin' } } }),

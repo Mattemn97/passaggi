@@ -4,13 +4,14 @@ import {
   auth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile,
 } from './firebase.js';
-import { ensureProfile, watchProfile, updateMyProfile, listUsers, getSettings } from './services/users.js';
+import { watchProfile, updateMyProfile, listUsers, getSettings } from './services/users.js';
 import { watchRides, watchSettlements } from './services/rides.js';
 import { messaggio } from './util.js';
 import { ACCENTI, TEMI, leggiAspetto, applicaAspetto } from './tema.js';
 import { Viaggi, NuovoViaggio, QrViaggio, Scansiona, Join } from './views/viaggi.js';
 import { Statistiche, Saldi } from './views/personale.js';
 import { Admin } from './views/admin.js';
+import { InvitoRichiesto, codiceDalLink } from './views/inviti.js';
 
 // Icone (tracciati SVG 24x24) per la navigazione
 const ICONE = {
@@ -57,7 +58,6 @@ const Login = {
         if (!s.name.trim()) throw new Error('Inserisci nome e cognome.');
         const cred = await createUserWithEmailAndPassword(auth, s.email, s.password);
         await updateProfile(cred.user, { displayName: s.name.trim() });
-        await ensureProfile({ ...cred.user, displayName: s.name.trim() });
       }),
       reset: () => run(async () => {
         if (!s.email) throw new Error('Scrivi prima la tua email.');
@@ -121,7 +121,7 @@ function toRefsLite(obj) {
 }
 
 const App = {
-  components: { Icona, Login, Profilo, Admin, Viaggi, NuovoViaggio, QrViaggio, Scansiona, Join, Statistiche, Saldi },
+  components: { Icona, Login, InvitoRichiesto, Profilo, Admin, Viaggi, NuovoViaggio, QrViaggio, Scansiona, Join, Statistiche, Saldi },
   template: `
     <header class="topbar">
       <div class="topbar-in">
@@ -139,6 +139,7 @@ const App = {
     </header>
     <main v-if="loading"><p class="muted">Caricamento...</p></main>
     <main v-else-if="!user"><Login /></main>
+    <main v-else-if="senzaProfilo"><InvitoRichiesto /></main>
     <main v-else-if="profile && profile.disabled"><div class="card narrow error">Account bloccato. Contatta un amministratore.</div></main>
     <main v-else-if="ready">
       <p v-if="err" class="error">{{ err }}</p>
@@ -155,6 +156,8 @@ const App = {
     <main v-else><p class="muted">{{ err || 'Caricamento dati...' }}</p></main>`,
   setup() {
     const user = ref(null); const profile = ref(null); const loading = ref(true); const err = ref('');
+    const senzaProfilo = ref(false);
+    codiceDalLink();
     const ctx = reactive({ me: null, rides: [], settlements: [], users: [], usersById: {}, settings: { routes: {} }, reloadUsers: null });
     provide('ctx', ctx);
     const loaded = reactive({ rides: false, settlements: false, base: false });
@@ -196,18 +199,17 @@ const App = {
     };
 
     onAuthStateChanged(auth, async (u) => {
-      stopAll(); profile.value = null; user.value = u;
+      stopAll(); profile.value = null; user.value = u; senzaProfilo.value = false; loading.value = true;
       Object.assign(loaded, { rides: false, settlements: false, base: false });
       if (u) {
-        try { await ensureProfile(u); } catch (e) { fail(e); }
+        // Senza profilo serve un invito; il profilo nasce dalla schermata d'invito
         stops.push(watchProfile(u.uid, (p) => {
-          profile.value = p; ctx.me = p;
+          profile.value = p; ctx.me = p; senzaProfilo.value = !p; loading.value = false;
           if (p && !p.disabled) startData();
         }));
-      }
-      loading.value = false;
+      } else loading.value = false;
     });
-    return { user, profile, loading, ready, err, page, parts, sezione, voci, logout: () => signOut(auth) };
+    return { user, profile, loading, ready, err, senzaProfilo, page, parts, sezione, voci, logout: () => signOut(auth) };
   },
 };
 

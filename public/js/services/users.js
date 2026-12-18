@@ -3,16 +3,14 @@ import {
   db, doc, getDoc, setDoc, updateDoc, deleteField, collection, getDocs, onSnapshot, serverTimestamp, orderBy, query,
 } from '../firebase.js';
 
-/** Crea il profilo alla prima entrata (ruolo 'user'). */
-export async function ensureProfile(user) {
-  const ref = doc(db, 'users', user.uid);
-  const snap = await getDoc(ref);
-  if (snap.exists()) return;
-  await setDoc(ref, {
+/** Crea il profilo alla prima entrata (ruolo 'user'), con il codice d'invito valido. */
+export function createProfile(user, invite) {
+  return setDoc(doc(db, 'users', user.uid), {
     name: (user.displayName || user.email || 'Utente').slice(0, 80),
     email: user.email ?? '',
     role: 'user',
     disabled: false,
+    invite,
     paypalMeUsername: '',
     phone: '',
     iban: '',

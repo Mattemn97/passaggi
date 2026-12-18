@@ -6,11 +6,12 @@ import { formatEuro } from '../core/saldi.js';
 import { filterByRange, toCsv, toDate } from '../core/statistiche.js';
 import { euroToCents } from '../core/tratte.js';
 import { TratteAdmin } from './tratte-admin.js';
+import { InvitiAdmin } from './inviti.js';
 import { SchedaViaggio } from './viaggi.js';
 import { messaggio, formatDate, toInputDate, downloadText } from '../util.js';
 
 export const Admin = {
-  components: { TratteAdmin, SchedaViaggio },
+  components: { TratteAdmin, InvitiAdmin, SchedaViaggio },
   template: `
     <div class="page-head"><h1>Amministrazione</h1></div>
     <div class="tabs">
@@ -79,6 +80,7 @@ export const Admin = {
     </template>
 
     <TratteAdmin v-if="tab === 'tratte'" />
+    <InvitiAdmin v-if="tab === 'inviti'" />
 
     <div class="card" v-if="tab === 'pagamenti'">
       <h2>Pagamenti</h2>
@@ -91,18 +93,23 @@ export const Admin = {
       </div>
     </div>
 
-    <div class="card narrow" v-if="tab === 'export'">
-      <h2>Export CSV</h2>
-      <p class="muted">File con separatore ";" apribili con Excel. I viaggi seguono i filtri della scheda Viaggi.</p>
-      <div class="actions">
-        <button @click="exportViaggi">Scarica viaggi</button>
-        <button class="secondary" @click="exportPagamenti">Scarica pagamenti</button>
-      </div>
+    <div class="grid cols" v-if="tab === 'export'">
+    <div class="card">
+      <h2>Viaggi</h2>
+      <p class="muted">Tutti i viaggi che rispettano i filtri della scheda Viaggi ({{ viaggi.length }}): data, tratta, km, costo, autista, passeggeri e stato.</p>
+      <div class="actions"><button @click="exportViaggi">Scarica viaggi (CSV)</button></div>
+    </div>
+    <div class="card">
+      <h2>Pagamenti</h2>
+      <p class="muted">Tutti i pagamenti ({{ ctx.settlements.length }}), confermati e in attesa.</p>
+      <div class="actions"><button @click="exportPagamenti">Scarica pagamenti (CSV)</button></div>
+    </div>
+    <p class="muted" style="grid-column:1/-1">I file usano il separatore ";" e si aprono direttamente con Excel.</p>
     </div>`,
   setup() {
     const ctx = inject('ctx');
     const tab = ref('viaggi');
-    const tabs = { viaggi: 'Viaggi', tratte: 'Tratte', utenti: 'Utenti', pagamenti: 'Pagamenti', export: 'Export' };
+    const tabs = { viaggi: 'Viaggi', tratte: 'Tratte', utenti: 'Utenti', inviti: 'Inviti', pagamenti: 'Pagamenti', export: 'Export' };
     const msg = ref(''); const ok = ref(false);
     const act = async (fn, reload = false) => {
       msg.value = '';
