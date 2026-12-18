@@ -16,7 +16,7 @@ Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hos
 - **Statistiche:** totale, mese corrente o intervallo a scelta; viaggi e km da autista e da passeggero, con grafico mensile.
 - **Solo su invito:** per entrare serve un link o un codice d'invito creato da un admin, valido 24 ore; senza invito non si vede nulla, nemmeno dopo il login.
 - **Ritorno con un tocco:** dall'andata l'autista crea il ritorno sulla tratta inversa con gli stessi passeggeri.
-- **Tratte preferite:** con la stella le tratte più usate finiscono in cima; con molte tratte compare la ricerca.
+- **Tratte preferite:** si scelgono in Profilo e compaiono in cima quando si crea un viaggio; con molte tratte compare la ricerca.
 - **Classifica e CO2:** in Statistiche il riepilogo del gruppo, la classifica degli autisti e la CO2 risparmiata.
 - **Solleciti:** chi deve ricevere soldi manda un promemoria WhatsApp già scritto, con il link PayPal.
 - **App sul telefono:** il sito si installa sulla schermata Home (PWA).

@@ -186,5 +186,3 @@ td, th { padding: .6rem .4rem; border-bottom: 1px solid var(--line); text-align:
 /* Scelta della tratta */
 button.scelta { justify-content: space-between; text-align: left; width: 100%; padding: .8rem 1rem; font-weight: 500; }
 button.scelta.scelta_on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
-button.stella { flex: 0 0 auto; padding: .5rem; color: var(--muted); }
-button.stella.on { color: var(--warn); }

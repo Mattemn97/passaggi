@@ -1,13 +1,15 @@
 // Avvio dell'app: autenticazione, profilo, aspetto e navigazione a hash (#/saldi, #/admin, ...).
-import { createApp, reactive, ref, computed, provide } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
+import { createApp, reactive, ref, computed, provide, inject } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
 import {
   auth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile,
 } from './firebase.js';
-import { watchProfile, updateMyProfile, listUsers, getSettings } from './services/users.js';
+import { watchProfile, updateMyProfile, setFavoriteRoutes, listUsers, getSettings } from './services/users.js';
 import { watchRides, watchSettlements } from './services/rides.js';
 import { messaggio } from './util.js';
 import { ACCENTI, TEMI, leggiAspetto, applicaAspetto } from './tema.js';
+import { routeList } from './core/tratte.js';
+import { formatEuro } from './core/saldi.js';
 import { Viaggi, NuovoViaggio, QrViaggio, Scansiona, Join } from './views/viaggi.js';
 import { Statistiche, Saldi } from './views/personale.js';
 import { Admin } from './views/admin.js';
@@ -99,6 +101,16 @@ const Profilo = {
         </div>
         <small style="display:block;margin-top:.75rem">Vale per questo dispositivo.</small>
       </div>
+      <div class="card">
+        <h2>Tratte preferite</h2>
+        <p class="muted">Le tratte scelte compaiono in cima quando crei un viaggio, e la prima è già selezionata.</p>
+        <p v-if="!tratte.length" class="muted">Nessuna tratta disponibile.</p>
+        <label class="check list-row" v-for="t in tratte" :key="t.id" style="margin:0">
+          <input type="checkbox" :checked="preferite.includes(t.id)" @change="preferita(t.id, $event.target.checked)">
+          <span class="grow">{{ t.name }}</span><span class="muted">{{ euro(t.costCents) }} euro</span>
+        </label>
+        <p v-if="errPref" class="error">{{ errPref }}</p>
+      </div>
     </div>`,
   setup(props) {
     const p = props.profile;
@@ -111,7 +123,15 @@ const Profilo = {
       } catch (e) { ok.value = false; msg.value = messaggio(e); }
     };
     const aspetto = reactive(leggiAspetto());
-    return { f, msg, ok, save, aspetto, temi: TEMI, accenti: ACCENTI, applica: () => applicaAspetto(aspetto) };
+    const ctx = inject('ctx'); const errPref = ref('');
+    const tratte = computed(() => routeList(ctx.settings.routes).filter((t) => t.active !== false));
+    const preferite = computed(() => ctx.me?.favoriteRoutes ?? []);
+    const preferita = async (id, si) => {
+      errPref.value = '';
+      const nuove = si ? [...preferite.value.filter((x) => x !== id), id] : preferite.value.filter((x) => x !== id);
+      try { await setFavoriteRoutes(p.id, nuove); } catch (e) { errPref.value = messaggio(e); }
+    };
+    return { tratte, preferite, preferita, errPref, euro: formatEuro, f, msg, ok, save, aspetto, temi: TEMI, accenti: ACCENTI, applica: () => applicaAspetto(aspetto) };
   },
 };
 

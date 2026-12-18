@@ -1,7 +1,6 @@
 // Viste dei viaggi: elenco, nuovo viaggio, QR dell'autista, scansione e check-in.
 import { ref, reactive, computed, inject, onMounted, onBeforeUnmount } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
 import { createRide, getJoinToken, joinRide, closeRide } from '../services/rides.js';
-import { setFavoriteRoutes } from '../services/users.js';
 import { formatEuro, splitCents } from '../core/saldi.js';
 import { joinUrl, parseJoinUrl } from '../core/qr.js';
 import { routeList, reverseRoute } from '../core/tratte.js';
@@ -109,13 +108,9 @@ export const NuovoViaggio = {
             <span>{{ t.name }}<br><small>{{ t.km }} km{{ t.note ? ' - ' + t.note : '' }}</small></span>
             <span class="price">{{ euro(t.costCents) }}</span>
           </button>
-          <button class="ghost stella" :class="{ on: preferita(t.id) }" :aria-label="preferita(t.id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'"
-            :title="preferita(t.id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'" @click="stella(t.id)">
-            <svg viewBox="0 0 24 24" width="22" height="22" :fill="preferita(t.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>
-          </button>
         </div>
       </div>
-      <small v-if="!preferite.length">Tocca la stella per mettere in cima le tratte che fai più spesso.</small>
+      <small v-if="!preferite.length">Scegli le tue tratte preferite in <a href="#/profilo">Profilo</a>: compariranno in cima.</small>
       <label>Data e ora di partenza</label><input type="datetime-local" v-model="f.date">
       <p class="muted" style="margin-top:1rem">Il costo si divide in parti uguali tra te e i passeggeri. Il QR resta valido 4 ore.</p>
       <div class="actions"><button :disabled="busy || !tratta" @click="crea">Crea e mostra il QR</button></div>
@@ -143,11 +138,7 @@ export const NuovoViaggio = {
         location.hash = `#/qr/${id}`;
       } catch (e) { err.value = messaggio(e); } finally { busy.value = false; }
     };
-    const stella = async (id) => {
-      const nuove = preferita(id) ? preferite.value.filter((x) => x !== id) : [...preferite.value, id];
-      try { await setFavoriteRoutes(ctx.me.id, nuove); } catch (e) { err.value = messaggio(e); }
-    };
-    return { f, tratte, tratta, busy, err, crea, euro: formatEuro, cerca, visibili, preferite, preferita, stella };
+    return { f, tratte, tratta, busy, err, crea, euro: formatEuro, cerca, visibili, preferite };
   },
 };
 
