@@ -126,3 +126,14 @@ test('tratta di ritorno', () => {
   assert.equal(returnRoute(routes, 'off'), null);
   assert.equal(returnRoute(routes, 'nessuna'), null);
 });
+
+import { nextWorkingDay, dayLabel, normalizeTimes, pollOptions, pollMessage } from '../public/js/core/sondaggio.js';
+
+test('sondaggio serale', () => {
+  assert.equal(dayLabel(nextWorkingDay(new Date(2026, 11, 18))), 'lunedì 21/12'); // da venerdì a lunedì
+  assert.equal(dayLabel(nextWorkingDay(new Date(2026, 11, 21))), 'martedì 22/12');
+  assert.deepEqual(normalizeTimes(['8.00', '7:30', '25:00', 'x', '07:30']), ['07:30', '08:00']);
+  const voci = pollOptions(['Trento - Bolzano'], ['07:30'], true);
+  assert.deepEqual(voci, ['Trento - Bolzano - 07:30', 'Trento - Bolzano - Altro orario (scrivilo in chat)']);
+  assert.match(pollMessage(new Date(2026, 11, 22), voci), /^\*Passaggi di martedì 22\/12\*\n/);
+});

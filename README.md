@@ -20,6 +20,7 @@ Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hos
 - **Classifica e CO2:** in Statistiche il riepilogo del gruppo, la classifica degli autisti e la CO2 risparmiata.
 - **Solleciti:** chi deve ricevere soldi manda un promemoria WhatsApp già scritto, con il link PayPal.
 - **App sul telefono:** il sito si installa sulla schermata Home (PWA).
+- **Sondaggio serale:** in Admin > Sondaggio l'admin sceglie tratte e orari fissi (più "Altro orario") per il giorno lavorativo successivo e ottiene il messaggio WhatsApp e le voci del sondaggio da incollare.
 - **Aspetto:** tema chiaro, scuro o automatico e sei colori d'accento; layout pensato per il telefono che si allarga su PC.
 - **Admin:** ruoli e blocco utenti, modifica di qualsiasi viaggio con registro delle modifiche, gestione pagamenti e tratte, export CSV con separatore `;`.
 

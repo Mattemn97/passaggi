@@ -7,11 +7,12 @@ import { filterByRange, toCsv, toDate } from '../core/statistiche.js';
 import { euroToCents } from '../core/tratte.js';
 import { TratteAdmin } from './tratte-admin.js';
 import { InvitiAdmin } from './inviti.js';
+import { SondaggioAdmin } from './sondaggio-admin.js';
 import { SchedaViaggio } from './viaggi.js';
 import { messaggio, formatDate, toInputDate, downloadText } from '../util.js';
 
 export const Admin = {
-  components: { TratteAdmin, InvitiAdmin, SchedaViaggio },
+  components: { TratteAdmin, InvitiAdmin, SondaggioAdmin, SchedaViaggio },
   template: `
     <div class="page-head"><h1>Amministrazione</h1></div>
     <div class="tabs">
@@ -81,6 +82,7 @@ export const Admin = {
 
     <TratteAdmin v-if="tab === 'tratte'" />
     <InvitiAdmin v-if="tab === 'inviti'" />
+    <SondaggioAdmin v-if="tab === 'sondaggio'" />
 
     <div class="card" v-if="tab === 'pagamenti'">
       <h2>Pagamenti</h2>
@@ -109,7 +111,7 @@ export const Admin = {
   setup() {
     const ctx = inject('ctx');
     const tab = ref('viaggi');
-    const tabs = { viaggi: 'Viaggi', tratte: 'Tratte', utenti: 'Utenti', inviti: 'Inviti', pagamenti: 'Pagamenti', export: 'Export' };
+    const tabs = { sondaggio: 'Sondaggio', viaggi: 'Viaggi', tratte: 'Tratte', utenti: 'Utenti', inviti: 'Inviti', pagamenti: 'Pagamenti', export: 'Export' };
     const msg = ref(''); const ok = ref(false);
     const act = async (fn, reload = false) => {
       msg.value = '';

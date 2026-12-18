@@ -48,6 +48,11 @@ export async function getSettings() {
   return snap.exists() ? { routes: {}, ...snap.data() } : { routes: {} };
 }
 
+/** Solo admin: salva un singolo campo delle impostazioni (es. pollTimes). */
+export function saveSettingsField(campo, valore) {
+  return setDoc(doc(db, 'settings', 'global'), { [campo]: valore }, { merge: true });
+}
+
 /** Solo admin: crea o modifica una tratta. */
 export function saveRoute(id, route) {
   return setDoc(doc(db, 'settings', 'global'), { routes: { [id]: route } }, { merge: true });
