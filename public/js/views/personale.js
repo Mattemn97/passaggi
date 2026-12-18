@@ -4,27 +4,32 @@ import { filterByRange, monthRange, userStats, monthlyKm } from '../core/statist
 import { computeBalances, minimumCashFlow, formatEuro, paypalLink } from '../core/saldi.js';
 import { createSettlement, confirmSettlement, deleteSettlement } from '../services/rides.js';
 import { messaggio, toInputDate, formatDate } from '../util.js';
+import { coloreAccento } from '../tema.js';
 
 export const Statistiche = {
   template: `
-    <div class="card">
-      <h2>Le mie statistiche</h2>
-      <div class="tabs">
-        <button :class="{ secondary: periodo !== 'tot' }" @click="periodo = 'tot'">Totale</button>
-        <button :class="{ secondary: periodo !== 'mese' }" @click="periodo = 'mese'">Questo mese</button>
-        <button :class="{ secondary: periodo !== 'custom' }" @click="periodo = 'custom'">Intervallo</button>
-      </div>
-      <div class="row" v-if="periodo === 'custom'">
+    <div class="page-head"><h1>Statistiche</h1></div>
+    <div class="tabs">
+      <button :class="{ on: periodo === 'tot' }" @click="periodo = 'tot'">Totale</button>
+      <button :class="{ on: periodo === 'mese' }" @click="periodo = 'mese'">Questo mese</button>
+      <button :class="{ on: periodo === 'custom' }" @click="periodo = 'custom'">Intervallo</button>
+    </div>
+    <div class="card" v-if="periodo === 'custom'">
+      <div class="fields">
         <div><label>Dal</label><input type="date" v-model="dal"></div>
         <div><label>Al</label><input type="date" v-model="al"></div>
       </div>
-      <div class="stats" style="margin-top:1rem">
-        <div><span class="muted">Viaggi</span><strong>{{ s.viaggi }}</strong></div>
-        <div><span class="muted">Autista / passeggero</span><strong>{{ s.daAutista }} / {{ s.daPasseggero }}</strong></div>
-        <div><span class="muted">Km da autista</span><strong>{{ km(s.kmAutista) }}</strong></div>
-        <div><span class="muted">Km da passeggero</span><strong>{{ km(s.kmPasseggero) }}</strong></div>
-      </div>
-      <canvas ref="canvas" style="margin-top:1rem"></canvas>
+    </div>
+    <div class="stats" style="margin-bottom:1rem">
+      <div class="stat"><span>Viaggi</span><strong>{{ s.viaggi }}</strong></div>
+      <div class="stat"><span>Da autista / passeggero</span><strong>{{ s.daAutista }} / {{ s.daPasseggero }}</strong></div>
+      <div class="stat"><span>Km da autista</span><strong>{{ km(s.kmAutista) }}</strong></div>
+      <div class="stat"><span>Km da passeggero</span><strong>{{ km(s.kmPasseggero) }}</strong></div>
+    </div>
+    <div class="card">
+      <h2>Km per mese</h2>
+      <p v-if="!s.viaggi" class="muted">Nessun viaggio nel periodo scelto.</p>
+      <div style="position:relative;height:320px" v-show="s.viaggi"><canvas ref="canvas"></canvas></div>
     </div>`,
   setup() {
     const ctx = inject('ctx');
@@ -42,17 +47,23 @@ export const Statistiche = {
     const disegna = () => {
       if (!window.Chart || !canvas.value) return;
       const mesi = monthlyKm(filtrati.value, ctx.me.id);
+      const accento = coloreAccento();
+      const testo = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
       chart?.destroy();
       chart = new window.Chart(canvas.value, {
         type: 'bar',
         data: {
           labels: mesi.map((m) => m.mese),
           datasets: [
-            { label: 'Km da autista', data: mesi.map((m) => m.kmAutista), backgroundColor: '#1f6feb' },
-            { label: 'Km da passeggero', data: mesi.map((m) => m.kmPasseggero), backgroundColor: '#1a7f37' },
+            { label: 'Da autista', data: mesi.map((m) => m.kmAutista), backgroundColor: accento, borderRadius: 6 },
+            { label: 'Da passeggero', data: mesi.map((m) => m.kmPasseggero), backgroundColor: `${accento}66`, borderRadius: 6 },
           ],
         },
-        options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true } } },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: testo } } },
+          scales: { x: { stacked: true, ticks: { color: testo } }, y: { stacked: true, ticks: { color: testo } } },
+        },
       });
     };
     onMounted(disegna);
@@ -64,44 +75,56 @@ export const Statistiche = {
 
 export const Saldi = {
   template: `
-    <div class="card">
-      <h2>Il mio saldo</h2>
-      <p style="font-size:1.6rem;margin:.25rem 0" :class="mio >= 0 ? 'ok' : 'error'">{{ euro(mio) }} euro</p>
-      <p class="muted">{{ mio > 0 ? 'Devi ricevere' : mio < 0 ? 'Devi pagare' : 'Sei in pari' }}. Calcolato da tutti i viaggi e dai pagamenti confermati.</p>
-    </div>
-    <div class="card" v-if="daPagare.length">
-      <h2>Da pagare</h2>
-      <div v-for="t in daPagare" :key="t.to" class="row" style="margin-bottom:.5rem">
-        <span>{{ nome(t.to) }}: <strong>{{ euro(t.amountCents) }} euro</strong></span>
-        <a v-if="paypal(t.to)" class="btn" :href="paypalLink(paypal(t.to), t.amountCents)" target="_blank" rel="noopener">Paga con PayPal</a>
-        <button class="secondary" :disabled="inAttesa(t.to)" @click="pagato(t)">{{ inAttesa(t.to) ? 'In attesa di conferma' : 'Ho pagato' }}</button>
+    <div class="page-head"><h1>Saldi</h1></div>
+    <div class="grid wide">
+      <div>
+        <div class="card">
+          <span class="muted">Il mio saldo</span>
+          <div class="big" :class="mio > 0 ? 'ok' : mio < 0 ? 'error' : ''">{{ euro(mio) }} euro</div>
+          <p class="muted">{{ mio > 0 ? 'Devi ricevere' : mio < 0 ? 'Devi pagare' : 'Sei in pari' }}. Calcolato da tutti i viaggi e dai pagamenti confermati.</p>
+        </div>
+        <div class="card" v-if="daPagare.length">
+          <h2>Da pagare</h2>
+          <div class="list-row" v-for="t in daPagare" :key="t.to">
+            <span class="grow">{{ nome(t.to) }}<br><span class="price">{{ euro(t.amountCents) }} euro</span></span>
+            <a v-if="paypal(t.to)" class="btn" :href="paypalLink(paypal(t.to), t.amountCents)" target="_blank" rel="noopener">Paga con PayPal</a>
+            <button class="secondary" :disabled="inAttesa(t.to)" @click="pagato(t)">{{ inAttesa(t.to) ? 'In attesa di conferma' : 'Ho pagato' }}</button>
+          </div>
+        </div>
+        <div class="card" v-if="daRicevere.length">
+          <h2>Da ricevere</h2>
+          <div class="list-row" v-for="t in daRicevere" :key="t.from">
+            <span class="grow">{{ nome(t.from) }}</span><span class="price">{{ euro(t.amountCents) }} euro</span>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="card" v-if="daRicevere.length">
-      <h2>Da ricevere</h2>
-      <p v-for="t in daRicevere" :key="t.from">{{ nome(t.from) }}: <strong>{{ euro(t.amountCents) }} euro</strong></p>
-    </div>
-    <div class="card" v-if="daConfermare.length || mieiPending.length">
-      <h2>Pagamenti in attesa</h2>
-      <div v-for="p in daConfermare" :key="p.id" class="row" style="margin-bottom:.5rem">
-        <span>{{ nome(p.fromUser) }} dice di averti pagato {{ euro(p.amountCents) }} euro</span>
-        <button @click="act(() => confirmSettlement(p.id))">Conferma</button>
+      <div>
+        <div class="card" v-if="daConfermare.length || mieiPending.length">
+          <h2>In attesa</h2>
+          <div class="list-row" v-for="p in daConfermare" :key="p.id">
+            <span class="grow">{{ nome(p.fromUser) }} dice di averti pagato <strong>{{ euro(p.amountCents) }} euro</strong></span>
+            <button @click="act(() => confirmSettlement(p.id))">Conferma</button>
+          </div>
+          <div class="list-row" v-for="p in mieiPending" :key="p.id">
+            <span class="grow">Hai pagato {{ euro(p.amountCents) }} euro a {{ nome(p.toUser) }}</span>
+            <button class="secondary" @click="act(() => deleteSettlement(p.id))">Annulla</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Storico pagamenti</h2>
+          <p v-if="!storico.length" class="muted">Nessun pagamento confermato.</p>
+          <div class="list-row" v-for="p in storico" :key="p.id">
+            <span class="grow">{{ nome(p.fromUser) }} &rarr; {{ nome(p.toUser) }}<br><small>{{ fmtDate(p.confirmedAt) }}</small></span>
+            <strong>{{ euro(p.amountCents) }} euro</strong>
+          </div>
+        </div>
       </div>
-      <div v-for="p in mieiPending" :key="p.id" class="row" style="margin-bottom:.5rem">
-        <span>Hai pagato {{ euro(p.amountCents) }} euro a {{ nome(p.toUser) }}, in attesa</span>
-        <button class="secondary" @click="act(() => deleteSettlement(p.id))">Annulla</button>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Storico pagamenti</h2>
-      <p v-if="!storico.length" class="muted">Nessun pagamento confermato.</p>
-      <p v-for="p in storico" :key="p.id">{{ fmtDate(p.confirmedAt) }} - {{ nome(p.fromUser) }} ha pagato {{ euro(p.amountCents) }} euro a {{ nome(p.toUser) }}</p>
     </div>
     <p v-if="err" class="error">{{ err }}</p>`,
   setup() {
     const ctx = inject('ctx'); const err = ref('');
     const me = ctx.me.id;
-    const saldi = computed(() => computeBalances(ctx.rides, ctx.settlements, ctx.settings.splitMode));
+    const saldi = computed(() => computeBalances(ctx.rides, ctx.settlements));
     const trasf = computed(() => minimumCashFlow(saldi.value));
     const pending = computed(() => ctx.settlements.filter((p) => p.status === 'pending'));
     const act = async (fn) => { err.value = ''; try { await fn(); } catch (e) { err.value = messaggio(e); } };

@@ -1,6 +1,6 @@
 # Passaggi
 
-Web app mobile-first per il carpooling tra colleghi: l'autista crea il viaggio e mostra un QR, i passeggeri lo scansionano, il costo (`km x tariffa`) si divide in automatico e i saldi si compensano con il minimo numero di pagamenti (PayPal.me, zero commissioni).
+Web app mobile-first per il carpooling tra colleghi: l'autista crea il viaggio e mostra un QR, i passeggeri lo scansionano, il costo della tratta (tariffa fissa decisa dagli admin) si divide in parti uguali tra autista e passeggeri e i saldi si compensano con il minimo numero di pagamenti (PayPal.me, zero commissioni).
 
 **Demo live:** https://passaggi-trentini.web.app
 
@@ -8,13 +8,14 @@ Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hos
 
 ## Funzionalità
 
-- **Tratte fisse:** nella scheda Admin > Tratte gli admin creano, modificano, disattivano ed eliminano le tratte, ognuna con nome, partenza, arrivo, km, costo (proposto da km x tariffa, arrotondabile) e note. Chi guida le sceglie da un elenco; per altre destinazioni si inseriscono i km.
+- **Tratte fisse:** nella scheda Admin > Tratte gli admin creano, modificano, disattivano ed eliminano le tratte, ognuna con nome, partenza, arrivo, km, tariffa fissa e note. Chi guida sceglie la tratta da un elenco: niente conti a mano.
 - **Viaggi con QR:** l'autista sceglie una tratta fissa o inserisce i km, vede il costo e mostra un QR valido 4 ore. Il passeggero lo scansiona dall'app o con la fotocamera del telefono.
 - **Controlli anti-errore:** niente check-in sul proprio viaggio, niente doppioni, niente QR scaduti o viaggi chiusi. Lo garantiscono le regole di Firestore, non solo l'interfaccia.
-- **Saldi:** costo diviso equamente (tra tutti o solo tra i passeggeri, a scelta dell'admin), saldo netto e pagamenti suggeriti con il minimo numero di trasferimenti.
+- **Saldi:** costo diviso in parti uguali tra autista e passeggeri, saldo netto e pagamenti suggeriti con il minimo numero di trasferimenti.
 - **Pagamenti a zero commissioni:** pulsante PayPal.me con importo precompilato; chi paga segna "Ho pagato", chi riceve conferma.
 - **Statistiche:** totale, mese corrente o intervallo a scelta; viaggi e km da autista e da passeggero, con grafico mensile.
-- **Admin:** ruoli e blocco utenti, modifica di qualsiasi viaggio con registro delle modifiche, gestione pagamenti, tariffa e tratte, export CSV con separatore `;`.
+- **Aspetto:** tema chiaro, scuro o automatico e sei colori d'accento; layout pensato per il telefono che si allarga su PC.
+- **Admin:** ruoli e blocco utenti, modifica di qualsiasi viaggio con registro delle modifiche, gestione pagamenti e tratte, export CSV con separatore `;`.
 
 ## Requisiti
 
@@ -46,7 +47,7 @@ Per le modifiche successive basta `npm run deploy`.
 
 1. Entra nel sito una volta (con Google o registrandoti con email).
 2. Dal PC lancia `npm run admin -- tua@email.it`.
-3. Ricarica il sito: compare la sezione **Admin**, da cui gestisci ruoli e blocchi degli altri utenti, tariffa, tratte, viaggi ed export.
+3. Ricarica il sito: compare la sezione **Admin**, da cui gestisci ruoli e blocchi degli altri utenti, tratte, viaggi ed export.
 
 ## Comandi
 

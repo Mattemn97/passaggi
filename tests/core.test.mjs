@@ -1,20 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  rideCostCents, splitCents, rideShares, computeBalances, minimumCashFlow, formatEuro, paypalLink,
+  splitCents, rideShares, computeBalances, minimumCashFlow, formatEuro, paypalLink,
 } from '../public/js/core/saldi.js';
 import { userStats, toCsv } from '../public/js/core/statistiche.js';
 
-test('costo e divisione in centesimi senza perdite', () => {
-  assert.equal(rideCostCents(33.3, 25), 833);
+test('divisione in centesimi senza perdite', () => {
   assert.deepEqual(splitCents(1000, 3), [334, 333, 333]);
   assert.equal(splitCents(1001, 4).reduce((a, b) => a + b), 1001);
 });
 
-test('quote: autista incluso o escluso', () => {
+test('quote: costo diviso tra autista e passeggeri', () => {
   const ride = { driverId: 'd', passengers: ['b', 'a'], totalCostCents: 900 };
-  assert.deepEqual(rideShares(ride, 'tutti'), { a: 300, b: 300 });
-  assert.deepEqual(rideShares(ride, 'passeggeri'), { a: 450, b: 450 });
+  assert.deepEqual(rideShares(ride), { a: 300, b: 300 });
   assert.deepEqual(rideShares({ ...ride, passengers: [] }), {});
 });
 
@@ -60,7 +58,7 @@ test('statistiche utente e CSV', () => {
 import { monthlyKm } from '../public/js/core/statistiche.js';
 import { joinUrl, parseJoinUrl } from '../public/js/core/qr.js';
 
-test('km mensili e regola di divisione salvata nel viaggio', () => {
+test('km mensili', () => {
   const rides = [
     { driverId: 'u', passengers: [], km: 10, date: '2026-01-05' },
     { driverId: 'x', passengers: ['u'], km: 4, date: '2026-01-20' },
@@ -68,8 +66,6 @@ test('km mensili e regola di divisione salvata nel viaggio', () => {
   ];
   assert.deepEqual(monthlyKm(rides, 'u').map((m) => m.mese), ['2025-12', '2026-01']);
   assert.equal(monthlyKm(rides, 'u')[1].kmPasseggero, 4);
-  const s = computeBalances([{ driverId: 'd', passengers: ['a'], totalCostCents: 1000, splitMode: 'passeggeri' }], [], 'tutti');
-  assert.deepEqual(s, { a: -1000, d: 1000 });
 });
 
 test('link del QR', () => {
@@ -78,19 +74,12 @@ test('link del QR', () => {
   assert.equal(parseJoinUrl('https://altro.it'), null);
 });
 
-import { routeList, routeId, routeMap, euroToCents } from '../public/js/core/tratte.js';
+import { routeList, routeId, euroToCents } from '../public/js/core/tratte.js';
 
 test('tratte fisse', () => {
   assert.equal(routeId('Trento - Rovereto (sede)'), 'trento-rovereto-sede');
   assert.equal(routeId('Città'), 'citta');
-  const m = routeMap([
-    { name: 'Trento - Rovereto', km: 25.04, costCents: 500 },
-    { name: 'Trento - Rovereto', km: 30, costCents: 600 },
-    { name: '', km: 5, costCents: 100 },
-  ]);
-  assert.deepEqual(Object.keys(m), ['trento-rovereto', 'trento-rovereto-2']);
-  assert.equal(m['trento-rovereto'].km, 25);
-  assert.equal(routeList(m)[0].id, 'trento-rovereto');
+  assert.deepEqual(routeList({ b: { name: 'Zeta' }, a: { name: 'Alfa' } }).map((r) => r.id), ['a', 'b']);
   assert.equal(euroToCents('4,50'), 450);
   assert.equal(euroToCents('abc'), null);
 });

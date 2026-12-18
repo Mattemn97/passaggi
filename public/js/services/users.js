@@ -42,12 +42,7 @@ export function setUserAdminFields(uid, fields) {
 
 export async function getSettings() {
   const snap = await getDoc(doc(db, 'settings', 'global'));
-  return snap.exists() ? snap.data() : { costPerKmCents: 25, splitMode: 'tutti', routes: {} };
-}
-
-/** Solo admin: salva solo i campi indicati, senza toccare le tratte. */
-export function saveSettings(fields) {
-  return setDoc(doc(db, 'settings', 'global'), fields, { merge: true });
+  return snap.exists() ? { routes: {}, ...snap.data() } : { routes: {} };
 }
 
 /** Solo admin: crea o modifica una tratta. */

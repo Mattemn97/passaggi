@@ -2,17 +2,26 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1f6feb">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6fe4">
+  <meta name="description" content="Passaggi in auto tra colleghi: check-in con QR, tratte a tariffa fissa e saldi compensati.">
   <title>Passaggi</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232f6fe4'/%3E%3Cpath d='M5 15l1.5-4.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 15v3h-2v-1H7v1H5z' fill='white'/%3E%3C/svg%3E">
+  <!-- Tema e accento applicati prima del disegno, per evitare il lampo di colore sbagliato -->
+  <script>
+    (function () {
+      var t = localStorage.getItem('tema'), a = localStorage.getItem('accento') || 'blu';
+      if (t && t !== 'auto') document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-accent', a);
+    })();
+  </script>
   <link rel="stylesheet" href="css/app.css">
-  <!-- Librerie via CDN, usate dalle viste dei viaggi e delle statistiche -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
-  <div id="app">Caricamento...</div>
+  <div id="app"><main><p class="muted">Caricamento...</p></main></div>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

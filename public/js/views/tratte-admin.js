@@ -2,13 +2,14 @@
 import { ref, reactive, computed, inject } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
 import { saveRoute, deleteRoute } from '../services/users.js';
 import { routeList, routeId, normalizeRoute } from '../core/tratte.js';
-import { rideCostCents, formatEuro } from '../core/saldi.js';
+import { formatEuro } from '../core/saldi.js';
 import { messaggio } from '../util.js';
 
 const vuota = () => ({ id: '', name: '', from: '', to: '', km: null, costo: '', note: '', active: true });
 
 export const TratteAdmin = {
   template: `
+    <div class="grid wide">
     <div class="card">
       <h2>{{ form.id ? 'Modifica tratta' : 'Nuova tratta' }}</h2>
       <label>Nome</label><input v-model="form.name" placeholder="es. Trento - Rovereto (sede)">
@@ -18,12 +19,11 @@ export const TratteAdmin = {
       </div>
       <div class="row">
         <div><label>Km</label><input v-model.number="form.km" type="number" step="0.1" min="0.1"></div>
-        <div><label>Costo totale (euro)</label><input v-model="form.costo" inputmode="decimal" :placeholder="suggerito"></div>
+        <div><label>Costo totale (euro)</label><input v-model="form.costo" inputmode="decimal" placeholder="es. 13,95"></div>
       </div>
-      <p class="muted" v-if="suggerito">Con la tariffa di {{ euro(ctx.settings.costPerKmCents) }} euro/km sarebbero {{ suggerito }} euro: puoi arrotondare.</p>
       <label>Note (opzionale)</label><input v-model="form.note" placeholder="es. via autostrada, pedaggio compreso">
-      <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" v-model="form.active" style="width:auto"> Disponibile per i nuovi viaggi</label>
-      <div class="row" style="margin-top:1rem">
+      <label class="check"><input type="checkbox" v-model="form.active"> Disponibile per i nuovi viaggi</label>
+      <div class="actions">
         <button :disabled="busy" @click="salva">{{ form.id ? 'Salva modifiche' : 'Crea tratta' }}</button>
         <button v-if="form.id" class="secondary" @click="annulla">Annulla</button>
       </div>
@@ -33,27 +33,28 @@ export const TratteAdmin = {
     <div class="card">
       <h2>Tratte ({{ tratte.length }})</h2>
       <p v-if="!tratte.length" class="muted">Nessuna tratta: creane una qui sopra.</p>
-      <div v-for="t in tratte" :key="t.id" style="border-bottom:1px solid var(--line);padding:.5rem 0">
-        <div class="row">
-          <strong>{{ t.name }}</strong>
-          <span style="text-align:right">{{ t.km }} km - <strong>{{ euro(t.costCents) }} euro</strong></span>
+      <div v-for="t in tratte" :key="t.id" class="list-row" style="display:block">
+        <div class="line">
+          <strong class="grow">{{ t.name }}</strong>
+          <span class="pill danger" v-if="t.active === false">disattivata</span>
+          <span class="price">{{ euro(t.costCents) }}</span>
         </div>
+        <small>{{ t.km }} km</small>
         <p class="muted" style="margin:.25rem 0" v-if="t.from || t.to">{{ t.from }} &rarr; {{ t.to }}</p>
         <p class="muted" style="margin:.25rem 0" v-if="t.note">{{ t.note }}</p>
-        <p class="error" style="margin:.25rem 0" v-if="t.active === false">Non disponibile per i nuovi viaggi</p>
-        <div class="row">
+        <div class="actions" style="margin-top:.5rem">
           <button class="secondary" @click="modifica(t)">Modifica</button>
           <button class="secondary" @click="attiva(t)">{{ t.active === false ? 'Riattiva' : 'Disattiva' }}</button>
           <button class="danger" @click="elimina(t)">Elimina</button>
         </div>
       </div>
+    </div>
     </div>`,
   setup() {
     const ctx = inject('ctx');
     const form = reactive(vuota());
     const busy = ref(false); const msg = ref(''); const ok = ref(false);
     const tratte = computed(() => routeList(ctx.settings.routes));
-    const suggerito = computed(() => (form.km > 0 ? formatEuro(rideCostCents(form.km, ctx.settings.costPerKmCents)) : ''));
 
     // Aggiorna la copia locale delle impostazioni, così il resto dell'app vede subito il cambio
     const applica = (id, route) => {
@@ -67,7 +68,7 @@ export const TratteAdmin = {
     };
 
     const salva = () => {
-      const r = normalizeRoute({ ...form, costo: form.costo || suggerito.value });
+      const r = normalizeRoute({ ...form, costo: form.costo.trim() || 'x' });
       if (!r.ok) { ok.value = false; msg.value = r.error; return; }
       let id = form.id;
       if (!id) {
@@ -95,7 +96,7 @@ export const TratteAdmin = {
     };
 
     return {
-      ctx, form, busy, msg, ok, tratte, suggerito, salva, modifica, attiva, elimina,
+      ctx, form, busy, msg, ok, tratte, salva, modifica, attiva, elimina,
       annulla: () => Object.assign(form, vuota()), euro: formatEuro,
     };
   },

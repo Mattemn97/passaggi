@@ -15,21 +15,6 @@ export function routeId(name) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'tratta';
 }
 
-/** Da elenco (UI) a mappa (Firestore), scartando le righe incomplete e gli id doppi. */
-export function routeMap(list) {
-  const out = {};
-  for (const r of list) {
-    const name = String(r.name ?? '').trim();
-    const km = Math.round(Number(r.km) * 10) / 10;
-    const costCents = Math.round(Number(r.costCents));
-    if (!name || !(km > 0) || !(costCents >= 0)) continue;
-    let id = r.id || routeId(name);
-    while (out[id]) id = `${id}-2`;
-    out[id] = { name, km, costCents };
-  }
-  return out;
-}
-
 /** Euro scritti dall'utente ("4,50" o "4.5") in centesimi; null se non è un numero. */
 export function euroToCents(text) {
   const n = Number(String(text).replace(',', '.').trim());

@@ -3,7 +3,6 @@ import {
   db, collection, doc, writeBatch, runTransaction, onSnapshot, query, orderBy, Timestamp,
   serverTimestamp, updateDoc, getDoc, arrayUnion, addDoc, deleteDoc,
 } from '../firebase.js';
-import { rideCostCents } from '../core/saldi.js';
 
 const lista = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
@@ -23,23 +22,20 @@ function newToken() {
 }
 
 /**
- * Crea il viaggio e, nello stesso batch, il token segreto del QR.
- * tratta: { id, name, km, costCents } per una tratta fissa, oppure { name, km } per km manuali.
+ * Crea il viaggio su una tratta fissa e, nello stesso batch, il token segreto del QR.
+ * tratta: { id, name, km, costCents } da settings/global.routes.
  */
-export async function createRide({ driver, date, tratta, settings, hours = 4 }) {
-  const kmR = tratta.id ? tratta.km : Math.round(Number(tratta.km) * 10) / 10;
+export async function createRide({ driver, date, tratta, hours = 4 }) {
   const ref = doc(collection(db, 'rides'));
   const b = writeBatch(db);
   b.set(ref, {
     driverId: driver.id,
     driverName: driver.name,
     date: Timestamp.fromDate(date),
-    route: tratta.name || '',
-    routeId: tratta.id || '',
-    km: kmR,
-    costPerKmCents: settings.costPerKmCents,
-    totalCostCents: tratta.id ? tratta.costCents : rideCostCents(kmR, settings.costPerKmCents),
-    splitMode: settings.splitMode ?? 'tutti',
+    route: tratta.name,
+    routeId: tratta.id,
+    km: tratta.km,
+    totalCostCents: tratta.costCents,
     passengers: [],
     passengerNames: {},
     status: 'open',

@@ -1,12 +1,6 @@
 // Calcolo costi, saldi e compensazione dei debiti.
 // Funzioni pure: niente Firebase, niente DOM. Importi sempre in centesimi interi.
 
-/** Costo totale di un viaggio in centesimi. */
-export function rideCostCents(km, costPerKmCents) {
-  // km al decimo per evitare errori di virgola mobile (33.3 * 25 = 832.4999...)
-  return Math.round((Math.round(Number(km) * 10) * Number(costPerKmCents)) / 10);
-}
-
 /** Divide un importo in n quote intere; il resto va alle prime quote. */
 export function splitCents(totalCents, n) {
   if (n <= 0) return [];
@@ -17,14 +11,13 @@ export function splitCents(totalCents, n) {
 
 /**
  * Quote dovute dai passeggeri all'autista per un viaggio.
- * splitMode 'tutti': il costo si divide tra autista e passeggeri (l'autista paga la sua parte).
- * splitMode 'passeggeri': il costo si divide solo tra i passeggeri.
+ * Il costo si divide sempre in parti uguali tra autista e passeggeri: l'autista paga la sua parte.
  * Restituisce { [uid]: centesimi }.
  */
-export function rideShares(ride, splitMode = 'tutti') {
+export function rideShares(ride) {
   const passeggeri = [...(ride.passengers ?? [])].sort();
   if (passeggeri.length === 0) return {};
-  const persone = splitMode === 'passeggeri' ? passeggeri.length : passeggeri.length + 1;
+  const persone = passeggeri.length + 1;
   const quote = splitCents(ride.totalCostCents ?? 0, persone);
   return Object.fromEntries(passeggeri.map((uid, i) => [uid, quote[i]]));
 }
@@ -33,13 +26,12 @@ export function rideShares(ride, splitMode = 'tutti') {
  * Saldo netto per utente: positivo = deve ricevere, negativo = deve pagare.
  * Conta i viaggi non annullati e i soli settlements confermati.
  */
-export function computeBalances(rides, settlements, splitMode = 'tutti') {
+export function computeBalances(rides, settlements) {
   const saldo = {};
   const add = (uid, v) => { saldo[uid] = (saldo[uid] ?? 0) + v; };
   for (const ride of rides) {
     if (ride.status === 'annullato') continue;
-    // Ogni viaggio usa la regola di divisione in vigore quando è stato creato
-    for (const [uid, quota] of Object.entries(rideShares(ride, ride.splitMode ?? splitMode))) {
+    for (const [uid, quota] of Object.entries(rideShares(ride))) {
       add(uid, -quota);
       add(ride.driverId, quota);
     }

@@ -40,33 +40,24 @@ service cloud.firestore {
     match /rides/{rideId} {
       allow read: if active();
 
-      // L'autista crea un viaggio aperto, senza passeggeri, con la tariffa in vigore
+      // L'autista crea un viaggio aperto, senza passeggeri, su una tratta fissa attiva:
+      // km e costo devono essere esattamente quelli stabiliti dall'admin
       allow create: if active()
         && request.resource.data.driverId == request.auth.uid
         && request.resource.data.status == 'open'
         && request.resource.data.passengers.size() == 0
         && request.resource.data.passengerNames.size() == 0
-        && request.resource.data.km is number
-        && request.resource.data.km > 0 && request.resource.data.km <= 2000
-        && request.resource.data.costPerKmCents == settings().costPerKmCents
-        && request.resource.data.splitMode in ['tutti', 'passeggeri']
-        && request.resource.data.totalCostCents is int
-        && costoValido(request.resource.data, settings())
+        && trattaValida(request.resource.data, settings())
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(12, 'h');
 
       allow update: if isAdmin() || driverCloses() || passengerJoins(rideId);
 
-      // Tratta fissa: km e costo devono essere quelli stabiliti dall'admin.
-      // Km manuali (routeId vuoto): costo = km x tariffa, con tolleranza di 1 centesimo per l'arrotondamento.
-      function costoValido(d, s) {
-        return (d.routeId == ''
-            && d.totalCostCents >= d.km * s.costPerKmCents - 1
-            && d.totalCostCents <= d.km * s.costPerKmCents + 1)
-          || (d.routeId != '' && d.routeId in s.routes
-            && s.routes[d.routeId].get('active', true) == true
-            && d.km == s.routes[d.routeId].km
-            && d.totalCostCents == s.routes[d.routeId].costCents);
+      function trattaValida(d, s) {
+        return d.routeId is string && d.routeId in s.routes
+          && s.routes[d.routeId].get('active', true) == true
+          && d.km == s.routes[d.routeId].km
+          && d.totalCostCents == s.routes[d.routeId].costCents;
       }
       allow delete: if isAdmin();
 
