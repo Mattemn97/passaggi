@@ -43,15 +43,16 @@ Per le modifiche successive basta `npm run deploy`.
 
 ## Primo amministratore
 
-1. Entra nel sito e registrati.
-2. Nella console Firebase apri Firestore > `users` > il tuo documento e cambia `role` da `user` ad `admin`.
-3. Da qui in poi gestisci tutto dalla sezione **Admin** del sito: ruolo di ogni utente dall'elenco, blocco e sblocco degli account, tariffa al km.
+1. Entra nel sito una volta (con Google o registrandoti con email).
+2. Dal PC lancia `npm run admin -- tua@email.it`.
+3. Ricarica il sito: compare la sezione **Admin**, da cui gestisci ruoli e blocchi degli altri utenti, tariffa, tratte, viaggi ed export.
 
 ## Comandi
 
 | Comando | Cosa fa |
 |---|---|
 | `npm run setup` | Configurazione guidata e primo deploy |
+| `npm run admin -- <email>` | Rende admin un utente già registrato |
 | `npm run deploy` | Test e deploy di regole, indici e sito |
 | `npm run dev` | Sito in locale su http://localhost:5000 (usa il progetto reale) |
 | `npm test` | Test della logica di calcolo e dello script |

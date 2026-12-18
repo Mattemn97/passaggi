@@ -173,8 +173,7 @@ async function main() {
     await authReminder(project);
     deploy(project);
     console.log(`\nFatto. Sito: https://${project}.web.app`);
-    console.log('Primo admin: entra nel sito una volta, poi in console apri Firestore > users > il tuo documento');
-    console.log(`e cambia il campo role da "user" a "admin": ${CONSOLE}/project/${project}/firestore`);
+    console.log('Primo admin: entra nel sito una volta, poi lancia npm run admin -- tua@email.it');
     console.log('Da lì in poi ruoli e blocchi si gestiscono dalla sezione Admin del sito.');
   }
   rl.close();
