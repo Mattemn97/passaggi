@@ -44,3 +44,13 @@ export function normalizeRoute(input) {
     },
   };
 }
+
+/** Tratta inversa (arrivo e partenza scambiati) tra quelle attive; null se non esiste. */
+export function reverseRoute(routes, routeIdAndata) {
+  const andata = routes?.[routeIdAndata];
+  if (!andata) return null;
+  const inversa = routeList(routes).find((r) => r.active !== false && r.id !== routeIdAndata
+    && ((andata.from && r.from === andata.to && r.to === andata.from)
+      || r.name === andata.name.split(' - ').reverse().join(' - ')));
+  return inversa ?? null;
+}

@@ -62,3 +62,24 @@ export function monthlyKm(rides, uid) {
   }
   return Object.values(mesi).sort((a, b) => a.mese.localeCompare(b.mese));
 }
+
+// Emissioni medie di un'auto in Italia: circa 120 g di CO2 al km
+export const CO2_KG_KM = 0.12;
+
+/**
+ * Classifica del gruppo sui viaggi indicati: per ogni autista viaggi e km guidati,
+ * più i totali e la CO2 risparmiata (ogni passeggero lascia ferma la propria auto).
+ */
+export function groupStats(rides) {
+  const autisti = {};
+  let km = 0; let kmPasseggeri = 0; let viaggi = 0;
+  for (const r of rides) {
+    if (r.status === 'annullato') continue;
+    const k = Number(r.km) || 0;
+    const a = (autisti[r.driverId] ??= { uid: r.driverId, nome: r.driverName, viaggi: 0, km: 0, passeggeri: 0 });
+    a.viaggi++; a.km += k; a.passeggeri += r.passengers?.length ?? 0;
+    viaggi++; km += k; kmPasseggeri += k * (r.passengers?.length ?? 0);
+  }
+  const classifica = Object.values(autisti).sort((x, y) => y.viaggi - x.viaggi || y.km - x.km || x.nome.localeCompare(y.nome));
+  return { viaggi, km, kmPasseggeri, co2Kg: Math.round(kmPasseggeri * CO2_KG_KM), classifica };
+}

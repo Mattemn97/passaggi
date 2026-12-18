@@ -1,6 +1,6 @@
 // Area personale: statistiche con filtri, grafico e saldi con pagamenti PayPal.me.
 import { ref, computed, inject, watch, onMounted, onBeforeUnmount } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
-import { filterByRange, monthRange, userStats, monthlyKm } from '../core/statistiche.js';
+import { filterByRange, monthRange, userStats, monthlyKm, groupStats } from '../core/statistiche.js';
 import { computeBalances, minimumCashFlow, formatEuro, paypalLink } from '../core/saldi.js';
 import { createSettlement, confirmSettlement, deleteSettlement } from '../services/rides.js';
 import { messaggio, toInputDate, formatDate } from '../util.js';
@@ -10,8 +10,8 @@ export const Statistiche = {
   template: `
     <div class="page-head"><h1>Statistiche</h1></div>
     <div class="tabs">
-      <button :class="{ on: periodo === 'tot' }" @click="periodo = 'tot'">Totale</button>
       <button :class="{ on: periodo === 'mese' }" @click="periodo = 'mese'">Questo mese</button>
+      <button :class="{ on: periodo === 'tot' }" @click="periodo = 'tot'">Totale</button>
       <button :class="{ on: periodo === 'custom' }" @click="periodo = 'custom'">Intervallo</button>
     </div>
     <div class="card" v-if="periodo === 'custom'">
@@ -30,10 +30,32 @@ export const Statistiche = {
       <h2>Km per mese</h2>
       <p v-if="!s.viaggi" class="muted">Nessun viaggio nel periodo scelto.</p>
       <div style="position:relative;height:320px" v-show="s.viaggi"><canvas ref="canvas"></canvas></div>
+    </div>
+    <div class="grid cols">
+      <div class="card">
+        <h2>Il gruppo{{ periodo === 'mese' ? ' questo mese' : '' }}</h2>
+        <div class="stats" style="grid-template-columns:repeat(2,1fr)">
+          <div class="stat"><span>Viaggi condivisi</span><strong>{{ g.viaggi }}</strong></div>
+          <div class="stat"><span>Km percorsi</span><strong>{{ km(g.km) }}</strong></div>
+          <div class="stat"><span>Km di passaggi</span><strong>{{ km(g.kmPasseggeri) }}</strong></div>
+          <div class="stat"><span>CO2 risparmiata</span><strong>{{ g.co2Kg }} kg</strong></div>
+        </div>
+        <small>Stima: 120 g di CO2 al km per ogni passeggero che ha lasciato ferma la propria auto.</small>
+      </div>
+      <div class="card">
+        <h2>Classifica autisti</h2>
+        <p v-if="!g.classifica.length" class="muted">Nessun viaggio nel periodo scelto.</p>
+        <div class="list-row" v-for="(a, i) in g.classifica.slice(0, 10)" :key="a.uid">
+          <span class="pill" :class="i === 0 ? 'accent' : ''" style="min-width:2.2rem;text-align:center">{{ i + 1 }}</span>
+          <span class="grow"><strong>{{ a.nome }}</strong><span v-if="a.uid === ctx.me.id" class="muted"> (tu)</span><br>
+            <small>{{ km(a.km) }} km - {{ a.passeggeri }} passeggeri portati</small></span>
+          <strong>{{ a.viaggi }} viaggi</strong>
+        </div>
+      </div>
     </div>`,
   setup() {
     const ctx = inject('ctx');
-    const periodo = ref('tot');
+    const periodo = ref('mese');
     const oggi = new Date();
     const dal = ref(toInputDate(new Date(oggi.getFullYear(), oggi.getMonth() - 2, 1)));
     const al = ref(toInputDate(oggi));
@@ -69,7 +91,8 @@ export const Statistiche = {
     onMounted(disegna);
     watch(filtrati, disegna);
     onBeforeUnmount(() => chart?.destroy());
-    return { periodo, dal, al, s, canvas, km: (v) => Math.round(v * 10) / 10 };
+    const g = computed(() => groupStats(filtrati.value));
+    return { ctx, periodo, dal, al, s, g, canvas, km: (v) => Math.round(v * 10) / 10 };
   },
 };
 
@@ -95,6 +118,7 @@ export const Saldi = {
           <h2>Da ricevere</h2>
           <div class="list-row" v-for="t in daRicevere" :key="t.from">
             <span class="grow">{{ nome(t.from) }}</span><span class="price">{{ euro(t.amountCents) }} euro</span>
+            <a class="btn secondary" :href="sollecito(t)" target="_blank" rel="noopener">Sollecita su WhatsApp</a>
           </div>
         </div>
       </div>
@@ -128,6 +152,7 @@ export const Saldi = {
     const trasf = computed(() => minimumCashFlow(saldi.value));
     const pending = computed(() => ctx.settlements.filter((p) => p.status === 'pending'));
     const act = async (fn) => { err.value = ''; try { await fn(); } catch (e) { err.value = messaggio(e); } };
+    const nome = (uid) => ctx.usersById[uid]?.name ?? 'utente';
     return {
       err, act, confirmSettlement, deleteSettlement, paypalLink,
       mio: computed(() => saldi.value[me] ?? 0),
@@ -138,6 +163,16 @@ export const Saldi = {
       storico: computed(() => ctx.settlements.filter((p) => p.status === 'confirmed' && (p.fromUser === me || p.toUser === me))),
       inAttesa: (to) => pending.value.some((p) => p.fromUser === me && p.toUser === to),
       pagato: (t) => act(() => createSettlement(me, t.to, t.amountCents)),
+      // Messaggio WhatsApp già scritto; se il collega ha il telefono nel profilo si apre la sua chat
+      sollecito: (t) => {
+        const io = ctx.usersById[me];
+        const testo = `Ciao ${nome(t.from).split(' ')[0]}, per i passaggi mi devi ${formatEuro(t.amountCents)} euro.`
+          + (io?.paypalMeUsername ? ` Puoi pagare qui: ${paypalLink(io.paypalMeUsername, t.amountCents)}` : '')
+          + ` Quando hai pagato segnalo su ${location.origin}`;
+        const tel = (ctx.usersById[t.from]?.phone ?? '').replace(/[^0-9]/g, '');
+        const numero = tel ? (tel.length === 10 ? `39${tel}` : tel) : '';
+        return `https://wa.me/${numero}?text=${encodeURIComponent(testo)}`;
+      },
       nome: (uid) => ctx.usersById[uid]?.name ?? 'utente',
       paypal: (uid) => ctx.usersById[uid]?.paypalMeUsername,
       euro: formatEuro, fmtDate: formatDate,

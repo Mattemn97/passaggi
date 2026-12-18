@@ -28,6 +28,11 @@ export function updateMyProfile(uid, { name, paypalMeUsername, phone, iban }) {
   return updateDoc(doc(db, 'users', uid), { name, paypalMeUsername, phone, iban });
 }
 
+/** Tratte preferite dell'utente (id in settings/global.routes). */
+export function setFavoriteRoutes(uid, ids) {
+  return updateDoc(doc(db, 'users', uid), { favoriteRoutes: ids });
+}
+
 export async function listUsers() {
   const snap = await getDocs(query(collection(db, 'users'), orderBy('name')));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));

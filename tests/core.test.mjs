@@ -103,3 +103,29 @@ test('codici d\'invito', () => {
   assert.equal(cleanCode(' abcd-efgh-jklm '), 'ABCDEFGHJKLM');
   assert.equal(cleanCode(inviteUrl('ABCDEFGHJKLM', 'https://x.web.app')), 'ABCDEFGHJKLM');
 });
+
+import { groupStats } from '../public/js/core/statistiche.js';
+import { reverseRoute } from '../public/js/core/tratte.js';
+
+test('classifica del gruppo e CO2', () => {
+  const g = groupStats([
+    { driverId: 'a', driverName: 'Anna', km: 50, passengers: ['b', 'c'] },
+    { driverId: 'b', driverName: 'Bruno', km: 50, passengers: ['a'] },
+    { driverId: 'a', driverName: 'Anna', km: 10, passengers: [] },
+    { driverId: 'c', driverName: 'Carla', km: 99, passengers: ['a'], status: 'annullato' },
+  ]);
+  assert.equal(g.viaggi, 3);
+  assert.equal(g.classifica[0].nome, 'Anna');
+  assert.equal(g.kmPasseggeri, 150);
+  assert.equal(g.co2Kg, 18);
+});
+
+test('tratta di ritorno', () => {
+  const routes = {
+    'trento-bolzano': { name: 'Trento - Bolzano', from: 'Trento', to: 'Bolzano' },
+    'bolzano-trento': { name: 'Bolzano - Trento', from: 'Bolzano', to: 'Trento' },
+    'x-y': { name: 'X - Y' },
+  };
+  assert.equal(reverseRoute(routes, 'trento-bolzano').id, 'bolzano-trento');
+  assert.equal(reverseRoute(routes, 'x-y'), null);
+});

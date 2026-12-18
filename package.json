@@ -12,6 +12,7 @@
     "admin": "node scripts/make-admin.mjs",
     "deploy": "npm test && node scripts/setup-and-deploy.mjs --deploy-only",
     "dev": "npx --yes firebase-tools@15.34 serve --only hosting",
+    "icons": "node scripts/genera-icone.mjs",
     "test": "node --test \"tests/*.test.mjs\""
   }
 }

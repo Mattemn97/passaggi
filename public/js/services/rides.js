@@ -25,7 +25,7 @@ function newToken() {
  * Crea il viaggio su una tratta fissa e, nello stesso batch, il token segreto del QR.
  * tratta: { id, name, km, costCents } da settings/global.routes.
  */
-export async function createRide({ driver, date, tratta, hours = 4 }) {
+export async function createRide({ driver, date, tratta, hours = 4, ritornoDi = null }) {
   const ref = doc(collection(db, 'rides'));
   const b = writeBatch(db);
   b.set(ref, {
@@ -36,8 +36,10 @@ export async function createRide({ driver, date, tratta, hours = 4 }) {
     routeId: tratta.id,
     km: tratta.km,
     totalCostCents: tratta.costCents,
-    passengers: [],
-    passengerNames: {},
+    // Per un ritorno si ricopiano i passeggeri dell'andata (le regole lo verificano)
+    passengers: ritornoDi ? [...ritornoDi.passengers] : [],
+    passengerNames: ritornoDi ? { ...ritornoDi.passengerNames } : {},
+    ...(ritornoDi ? { returnOf: ritornoDi.id } : {}),
     status: 'open',
     expiresAt: Timestamp.fromMillis(Date.now() + hours * 3600 * 1000),
     auditLog: [],

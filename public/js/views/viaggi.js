@@ -1,9 +1,10 @@
 // Viste dei viaggi: elenco, nuovo viaggio, QR dell'autista, scansione e check-in.
 import { ref, reactive, computed, inject, onMounted, onBeforeUnmount } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
 import { createRide, getJoinToken, joinRide, closeRide } from '../services/rides.js';
+import { setFavoriteRoutes } from '../services/users.js';
 import { formatEuro, splitCents } from '../core/saldi.js';
 import { joinUrl, parseJoinUrl } from '../core/qr.js';
-import { routeList } from '../core/tratte.js';
+import { routeList, reverseRoute } from '../core/tratte.js';
 import { messaggio, toInputDateTime, formatDate } from '../util.js';
 
 const STATI = { open: ['aperto', 'accent'], closed: ['chiuso', ''], annullato: ['annullato', 'danger'] };
@@ -58,9 +59,10 @@ export const Viaggi = {
     <div class="grid cols">
       <div class="card" v-for="r in lista" :key="r.id">
         <SchedaViaggio :r="r" />
-        <div class="actions" v-if="r.driverId === ctx.me.id && r.status === 'open'">
-          <a class="btn" :href="'#/qr/' + r.id">Mostra QR</a>
-          <button class="secondary" @click="chiudi(r)">Chiudi viaggio</button>
+        <div class="actions" v-if="r.driverId === ctx.me.id && r.status !== 'annullato'">
+          <a class="btn" v-if="r.status === 'open'" :href="'#/qr/' + r.id">Mostra QR</a>
+          <button class="secondary" v-if="ritorno(r)" :disabled="busy" @click="creaRitorno(r)">Crea ritorno</button>
+          <button class="secondary" v-if="r.status === 'open'" @click="chiudi(r)">Chiudi viaggio</button>
         </div>
       </div>
     </div>
@@ -74,7 +76,20 @@ export const Viaggi = {
       if (!confirm('Chiudere il viaggio? Nessuno potrà più aggiungersi.')) return;
       try { await closeRide(r.id); } catch (e) { err.value = messaggio(e); }
     };
-    return { ctx, mine, lista, filtro, err, chiudi };
+    // Il ritorno si offre solo se esiste la tratta inversa e non è già stato creato
+    const ritorno = (r) => (r.returnOf || ctx.rides.some((x) => x.returnOf === r.id) ? null : reverseRoute(ctx.settings.routes, r.routeId));
+    const busy = ref(false);
+    const creaRitorno = async (r) => {
+      const t = ritorno(r);
+      const chi = Object.values(r.passengerNames || {}).join(', ') || 'nessun passeggero';
+      if (!confirm(`Creare il ritorno ${t.name} adesso, con ${chi}?`)) return;
+      busy.value = true; err.value = '';
+      try {
+        const id = await createRide({ driver: ctx.me, date: new Date(), tratta: t, ritornoDi: r });
+        location.hash = `#/qr/${id}`;
+      } catch (e) { err.value = messaggio(e); } finally { busy.value = false; }
+    };
+    return { ctx, mine, lista, filtro, err, chiudi, ritorno, creaRitorno, busy };
   },
 };
 
@@ -87,12 +102,20 @@ export const NuovoViaggio = {
     </div>
     <div class="card narrow" v-else>
       <label>Tratta</label>
+      <input v-if="tratte.length > 6" v-model="cerca" placeholder="Cerca una tratta..." style="margin-bottom:.5rem">
       <div class="grid" style="gap:.5rem">
-        <button v-for="t in tratte" :key="t.id" class="secondary scelta" :class="{ scelta_on: f.routeId === t.id }" @click="f.routeId = t.id">
-          <span>{{ t.name }}<br><small>{{ t.km }} km{{ t.note ? ' - ' + t.note : '' }}</small></span>
-          <span class="price">{{ euro(t.costCents) }}</span>
-        </button>
+        <div class="line" v-for="t in visibili" :key="t.id" style="flex-wrap:nowrap">
+          <button class="secondary scelta" :class="{ scelta_on: f.routeId === t.id }" @click="f.routeId = t.id">
+            <span>{{ t.name }}<br><small>{{ t.km }} km{{ t.note ? ' - ' + t.note : '' }}</small></span>
+            <span class="price">{{ euro(t.costCents) }}</span>
+          </button>
+          <button class="ghost stella" :class="{ on: preferita(t.id) }" :aria-label="preferita(t.id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'"
+            :title="preferita(t.id) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'" @click="stella(t.id)">
+            <svg viewBox="0 0 24 24" width="22" height="22" :fill="preferita(t.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>
+          </button>
+        </div>
       </div>
+      <small v-if="!preferite.length">Tocca la stella per mettere in cima le tratte che fai più spesso.</small>
       <label>Data e ora di partenza</label><input type="datetime-local" v-model="f.date">
       <p class="muted" style="margin-top:1rem">Il costo si divide in parti uguali tra te e i passeggeri. Il QR resta valido 4 ore.</p>
       <div class="actions"><button :disabled="busy || !tratta" @click="crea">Crea e mostra il QR</button></div>
@@ -101,7 +124,16 @@ export const NuovoViaggio = {
   setup() {
     const ctx = inject('ctx');
     const tratte = computed(() => routeList(ctx.settings.routes).filter((t) => t.active !== false));
-    const f = reactive({ date: toInputDateTime(new Date()), routeId: '' });
+    const preferite = computed(() => ctx.me.favoriteRoutes ?? []);
+    const preferita = (id) => preferite.value.includes(id);
+    // Preferite in cima, poi le altre; la ricerca filtra per nome
+    const cerca = ref('');
+    const visibili = computed(() => {
+      const q = cerca.value.trim().toLowerCase();
+      return tratte.value.filter((t) => !q || t.name.toLowerCase().includes(q))
+        .sort((a, b) => Number(preferita(b.id)) - Number(preferita(a.id)));
+    });
+    const f = reactive({ date: toInputDateTime(new Date()), routeId: preferite.value.find((id) => tratte.value.some((t) => t.id === id)) ?? '' });
     const tratta = computed(() => tratte.value.find((t) => t.id === f.routeId));
     const busy = ref(false); const err = ref('');
     const crea = async () => {
@@ -111,7 +143,11 @@ export const NuovoViaggio = {
         location.hash = `#/qr/${id}`;
       } catch (e) { err.value = messaggio(e); } finally { busy.value = false; }
     };
-    return { f, tratte, tratta, busy, err, crea, euro: formatEuro };
+    const stella = async (id) => {
+      const nuove = preferita(id) ? preferite.value.filter((x) => x !== id) : [...preferite.value, id];
+      try { await setFavoriteRoutes(ctx.me.id, nuove); } catch (e) { err.value = messaggio(e); }
+    };
+    return { f, tratte, tratta, busy, err, crea, euro: formatEuro, cerca, visibili, preferite, preferita, stella };
   },
 };
 
