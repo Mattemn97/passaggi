@@ -2,6 +2,8 @@
 
 Web app mobile-first per il carpooling tra colleghi: l'autista crea il viaggio e mostra un QR, i passeggeri lo scansionano, il costo (`km x tariffa`) si divide in automatico e i saldi si compensano con il minimo numero di pagamenti (PayPal.me, zero commissioni).
 
+**Demo live:** https://passaggi-2a4faa.web.app
+
 Gira tutto su Firebase **piano Spark gratuito**: Authentication, Firestore e Hosting. Niente Cloud Functions: i calcoli avvengono nel browser e le `firestore.rules` impediscono le scritture non permesse.
 
 ## Requisiti

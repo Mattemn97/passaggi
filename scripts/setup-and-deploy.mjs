@@ -3,8 +3,9 @@
 //      npm run deploy  (solo deploy, progetto già configurato)
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
   hasDefaultDatabase, isValidProjectId, parseArgs, parseCliJson, pickWebApp, renderConfig, suggestProjectId,
@@ -81,12 +82,39 @@ async function chooseProject(fromArgs) {
   return id;
 }
 
-function ensureFirestore(project, location) {
+async function ensureFirestore(project, location) {
   step('Database Firestore');
   const dbs = parseCliJson(firebase(['firestore:databases:list', '--project', project, '--json'], { capture: true }).out);
   if (hasDefaultDatabase(dbs)) return console.log('Database già presente.');
-  if (!firebase(['firestore:databases:create', '(default)', '--location', location, '--project', project]).ok) {
+  const args = ['firestore:databases:create', '(default)', '--location', location, '--project', project];
+  let res = firebase(args, { capture: true });
+  // Su un progetto nuovo l'API di Firestore è spenta: va accesa una volta dalla console
+  if (!res.ok && /has not been used|is disabled/.test(res.out)) {
+    console.log('Attiva l\'API di Cloud Firestore (un clic su "Abilita"):');
+    console.log(`  https://console.developers.google.com/apis/api/firestore.googleapis.com/overview?project=${project}`);
+    await ask('Premi Invio quando hai fatto, poi attendi un minuto... ');
+    res = firebase(args, { capture: true });
+  }
+  if (!res.ok && !/already exists/.test(res.out)) {
     fail(`creazione database non riuscita. Crealo dalla console: ${CONSOLE}/project/${project}/firestore`);
+  }
+}
+
+/**
+ * Se il file di configurazione di firebase-tools esiste ma è illeggibile (permessi di Windows rovinati),
+ * la CLI si blocca all'avvio: in quel caso usa una cartella tutta sua. Il file originale non viene toccato.
+ */
+function useOwnConfigIfBlocked() {
+  if (process.env.XDG_CONFIG_HOME) return;
+  const stored = join(homedir(), '.config', 'configstore', 'firebase-tools.json');
+  try {
+    closeSync(openSync(stored, 'r'));
+  } catch (e) {
+    if (e.code !== 'EPERM' && e.code !== 'EACCES') return;
+    const own = join(process.env.LOCALAPPDATA ?? homedir(), 'passaggi', 'firebase-tools');
+    mkdirSync(own, { recursive: true });
+    process.env.XDG_CONFIG_HOME = own;
+    console.log(`Il file ${stored} non è leggibile: uso ${own}. Ti verrà chiesto di accedere a Google.`);
   }
 }
 
@@ -125,6 +153,7 @@ function deploy(project) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   checkNode();
+  useOwnConfigIfBlocked();
   ensureLogin();
 
   if (args.deployOnly) {
@@ -134,7 +163,7 @@ async function main() {
   } else {
     const project = await chooseProject(args.project);
     writeFileSync(FIREBASERC, `${JSON.stringify({ projects: { default: project } }, null, 2)}\n`);
-    ensureFirestore(project, args.location);
+    await ensureFirestore(project, args.location);
     writeWebConfig(project);
     await authReminder(project);
     deploy(project);
