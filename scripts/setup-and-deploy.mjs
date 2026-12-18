@@ -118,7 +118,7 @@ function useOwnConfigIfBlocked() {
   }
 }
 
-function writeWebConfig(project) {
+async function writeWebConfig(project) {
   step('Configurazione web app');
   let apps = parseCliJson(firebase(['apps:list', 'WEB', '--project', project, '--json'], { capture: true }).out);
   let app = pickWebApp(apps, APP_NAME);
@@ -128,8 +128,13 @@ function writeWebConfig(project) {
     app = pickWebApp(apps, APP_NAME);
   }
   if (!app) fail('nessuna web app trovata.');
-  const sdk = parseCliJson(firebase(['apps:sdkconfig', 'WEB', app.appId, '--project', project, '--json'], { capture: true }).out);
-  const config = sdk?.sdkConfig ?? sdk;
+  // Subito dopo apps:create la config può non essere ancora pronta: qualche tentativo
+  let config = null;
+  for (let i = 0; i < 5 && !config?.apiKey; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 5000));
+    const sdk = parseCliJson(firebase(['apps:sdkconfig', 'WEB', app.appId, '--project', project, '--json'], { capture: true }).out);
+    config = sdk?.sdkConfig ?? sdk;
+  }
   if (!config?.apiKey) fail('impossibile leggere la configurazione della web app.');
   writeFileSync(CONFIG_OUT, renderConfig(config));
   console.log('Scritto public/js/firebase-config.js');
@@ -164,7 +169,7 @@ async function main() {
     const project = await chooseProject(args.project);
     writeFileSync(FIREBASERC, `${JSON.stringify({ projects: { default: project } }, null, 2)}\n`);
     await ensureFirestore(project, args.location);
-    writeWebConfig(project);
+    await writeWebConfig(project);
     await authReminder(project);
     deploy(project);
     console.log(`\nFatto. Sito: https://${project}.web.app`);
